@@ -4,9 +4,11 @@ rustc-wrapper = ""
 # Share compiled dependencies with vendor/mcrs (same lockfile versions, flags and dep profile).
 target-dir = "vendor/mcrs/target"
 
-# Mirrors vendor/mcrs/.cargo/config.toml so dependency artifacts are reusable.
-[target.aarch64-apple-darwin]
 rustflags = ["-Zshare-generics=y", "-Zcache-proc-macros", "-Zunstable-options", "--jobs-frontend=4"]
+# ^ Same flags as vendor/mcrs's [target.aarch64-apple-darwin], so dependency artifacts are
+# reusable. Kept in [build] on purpose: cargo also reads this file when building inside
+# vendor/mcrs, and there mc.rs's target rustflags replace build.rustflags instead of being
+# concatenated with them (a duplicated --jobs-frontend makes rustc refuse to start).
 
 [unstable]
 codegen-backend = true
