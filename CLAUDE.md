@@ -51,25 +51,43 @@ mc.rs), wgpu 30, WGSL/WESL, Metal on macOS; Windows/Linux later.
 ## Build & run
 
 ```sh
-cargo run                                  # window "ALIS"
-ALIS_SCREENSHOT=/tmp/alis.png cargo run    # render, save PNG, exit (visual check)
-cargo test                                 # mesher check
+cargo run                                         # first location, window "ALIS"
+ALIS_AUTOPLAY=/tmp/walk cargo run                 # scripted walkthrough → start/watch/open/crossed.png, exit 0 on success
+ALIS_SCREENSHOT=/tmp/alis.png cargo run           # one frame after warm-up, then exit
+ALIS_SCENE=foundation cargo run                   # stage-0 procedural voxel scene
+ALIS_TERRAIN=block|chunk cargo run --bin mcrs_terrain   # mc.rs terrain renderer with ALIS blocks
+cargo test                                        # loader, walk rules, mesher
+node tools/forest/build.cjs                       # only when forest.js geometry changes
 ```
 
-F12 in the running app saves `screenshots/alis-<ms>.png`.
+F12 in the running app saves `screenshots/alis-<ms>.png` (untracked).
 
-`.cargo/config.toml` blanks `rustc-wrapper`: the user's global `kiln` wrapper needs
-mc.rs's lint driver. To build mc.rs itself: `cd vendor/mcrs && RUSTC_WRAPPER= cargo ...`.
+- `target/` is `vendor/mcrs/target`, shared with mc.rs: same lockfile versions, rustflags
+  and dependency profile, so dependencies compile once. Keep those in sync with mc.rs.
+- `.cargo/config.toml` blanks `rustc-wrapper`: the user's global `kiln` wrapper needs
+  mc.rs's lint driver. To build mc.rs itself: `cd vendor/mcrs && RUSTC_WRAPPER= cargo ...`.
+- When filtering cargo output, use `set -o pipefail` so the real exit status survives.
+- The Mac has 8 GB RAM and little free disk: one heavy build at a time; check `df -h ~`
+  before builds. `vendor/mcrs/target/debug/incremental` is safe to delete if space runs out.
 
 ## Layout
 
-- `src/main.rs` — app, lights, camera, screenshot capture.
-- `src/voxel.rs` — sparse voxel volume + face-culled mesher (uses `mcrs_voxel::BlockPos`).
-- `src/scene.rs` — procedural stage-0 scene and procedural textures/materials.
-- `vendor/mcrs` — mc.rs submodule pinned to a commit.
-- `docs/ARCHITECTURE.md` — mc.rs audit, reuse plan, Minecraft-removal plan, licenses.
+- `src/main.rs` — app, scene selection, screenshot capture.
+- `src/location.rs` — first location: meshes per group, lights, fog, UI, controls, autoplay.
+- `src/walk.rs` — first-walk rules (stages, triggers, collision, prompts), engine-free + tests.
+- `src/forest.rs` + `src/forest.tsv` — geometry loader and generated table (keep together).
+- `src/voxel.rs` — sparse voxel volume, face-culled mesher, `cuboids` box merger.
+- `src/scene.rs` — stage-0 procedural scene and textures.
+- `src/bin/mcrs_terrain.rs` — ALIS → mc.rs terrain renderer adapter (separate binary:
+  mc.rs `TerrainPlugin` removes Bevy's opaque pass).
+- `tools/forest/` — deterministic generator `forest.js`, WebGL2 reference `ALIS.html`.
+- `assets/fonts/` — Cormorant Garamond (OFL; has Cyrillic, lacks `✧`).
+- `art/concept/` — concept art (visual targets only).
+- `docs/ARCHITECTURE.md` — mc.rs audit, reuse plan, verified results, licences.
+- `docs/screenshots/{alis,mcrs,prototype}/` — real frames, published for remote review.
 
 ## Verifying visual changes
 
-After any change to rendering or scene content, run the screenshot command and look
-at the PNG before reporting done.
+After any change to rendering or scene content, run the autoplay or screenshot command,
+look at the PNGs, and refresh `docs/screenshots/` before committing. Never present the
+Bevy PBR path as the mc.rs integration — label which renderer made each frame.
