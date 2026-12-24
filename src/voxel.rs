@@ -9,6 +9,16 @@ use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use mcrs_voxel::BlockPos;
 
+/// Unit-cube faces: outward normal and CCW corners.
+const FACES: [(IVec3, [Vec3; 4]); 6] = [
+    (IVec3::X, [vec3(1., 0., 1.), vec3(1., 0., 0.), vec3(1., 1., 0.), vec3(1., 1., 1.)]),
+    (IVec3::NEG_X, [vec3(0., 0., 0.), vec3(0., 0., 1.), vec3(0., 1., 1.), vec3(0., 1., 0.)]),
+    (IVec3::Y, [vec3(0., 1., 1.), vec3(1., 1., 1.), vec3(1., 1., 0.), vec3(0., 1., 0.)]),
+    (IVec3::NEG_Y, [vec3(0., 0., 0.), vec3(1., 0., 0.), vec3(1., 0., 1.), vec3(0., 0., 1.)]),
+    (IVec3::Z, [vec3(0., 0., 1.), vec3(1., 0., 1.), vec3(1., 1., 1.), vec3(0., 1., 1.)]),
+    (IVec3::NEG_Z, [vec3(1., 0., 0.), vec3(0., 0., 0.), vec3(0., 1., 0.), vec3(1., 1., 0.)]),
+];
+
 /// Index into the scene's material palette. Own ids, not Minecraft block states.
 pub type Mat = u8;
 
@@ -28,14 +38,6 @@ impl Volume {
 
     /// One mesh per material; faces touching any filled voxel are culled.
     pub fn meshes(&self) -> HashMap<Mat, Mesh> {
-        const FACES: [(IVec3, [Vec3; 4]); 6] = [
-            (IVec3::X, [vec3(1., 0., 1.), vec3(1., 0., 0.), vec3(1., 1., 0.), vec3(1., 1., 1.)]),
-            (IVec3::NEG_X, [vec3(0., 0., 0.), vec3(0., 0., 1.), vec3(0., 1., 1.), vec3(0., 1., 0.)]),
-            (IVec3::Y, [vec3(0., 1., 1.), vec3(1., 1., 1.), vec3(1., 1., 0.), vec3(0., 1., 0.)]),
-            (IVec3::NEG_Y, [vec3(0., 0., 0.), vec3(1., 0., 0.), vec3(1., 0., 1.), vec3(0., 0., 1.)]),
-            (IVec3::Z, [vec3(0., 0., 1.), vec3(1., 0., 1.), vec3(1., 1., 1.), vec3(0., 1., 1.)]),
-            (IVec3::NEG_Z, [vec3(1., 0., 0.), vec3(0., 0., 0.), vec3(0., 1., 0.), vec3(1., 1., 0.)]),
-        ];
         const UV: [[f32; 2]; 4] = [[0., 1.], [1., 1.], [1., 0.], [0., 0.]];
 
         #[derive(Default)]
@@ -73,6 +75,29 @@ impl Volume {
             })
             .collect()
     }
+}
+
+/// Merge axis-aligned boxes (centre, full size, linear RGBA) into one vertex-coloured
+/// mesh, positioned relative to `origin`. Used for non-grid geometry such as the forest.
+pub fn cuboids(boxes: impl IntoIterator<Item = ([f32; 3], [f32; 3], [f32; 4])>, origin: Vec3) -> Mesh {
+    let (mut pos, mut nrm, mut col, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for (c, s, rgba) in boxes {
+        let (c, s) = (Vec3::from(c) - origin, Vec3::from(s));
+        for (dir, corners) in FACES {
+            let base = pos.len() as u32;
+            for k in corners {
+                pos.push((c + (k - 0.5) * s).to_array());
+                nrm.push(dir.as_vec3().to_array());
+                col.push(rgba);
+            }
+            idx.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+        }
+    }
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, nrm)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, col)
+        .with_inserted_indices(Indices::U32(idx))
 }
 
 #[cfg(test)]

@@ -1,10 +1,15 @@
-//! ALIS — stage 0 entry point: a native window with a procedural voxel scene.
+//! ALIS entry point. Default scene: the first location (`location.rs`).
+//! `ALIS_SCENE=foundation` shows the stage-0 procedural voxel test scene instead.
 //!
 //! `ALIS_SCREENSHOT=out.png cargo run` renders, saves one frame and exits.
-//! F12 saves `screenshots/alis-<frame>.png` interactively.
+//! `ALIS_AUTOPLAY=dir cargo run` plays the first walk and saves key frames.
+//! F12 saves `screenshots/alis-<ms>.png` interactively.
 
+mod forest;
+mod location;
 mod scene;
 mod voxel;
+mod walk;
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
@@ -25,14 +30,16 @@ fn main() -> AppExit {
         }),
         ..default()
     }))
-    .insert_resource(ClearColor(Color::srgb(0.05, 0.03, 0.09)))
-    .insert_resource(GlobalAmbientLight {
-        color: Color::srgb(0.55, 0.45, 0.85),
-        brightness: 120.0,
-        ..default()
-    })
-    .add_systems(Startup, setup)
-    .add_systems(Update, (orbit, screenshot_key));
+    .add_systems(Update, screenshot_key);
+
+    if std::env::var("ALIS_SCENE").as_deref() == Ok("foundation") {
+        app.insert_resource(ClearColor(Color::srgb(0.05, 0.03, 0.09)))
+            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.55, 0.45, 0.85), brightness: 120.0, ..default() })
+            .add_systems(Startup, setup)
+            .add_systems(Update, orbit);
+    } else {
+        app.add_plugins(location::ForestPlugin);
+    }
 
     if let Ok(path) = std::env::var("ALIS_SCREENSHOT") {
         app.insert_resource(AutoCapture(path))

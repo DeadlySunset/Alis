@@ -1,0 +1,311 @@
+//! First location, "Forest of Forgotten Names": geometry from `forest.tsv`, rules from `walk.rs`.
+//!
+//! `ALIS_AUTOPLAY=<dir>` plays the reference walkthrough through the real systems and saves
+//! `start.png`, `open.png`, `crossed.png` into `<dir>`, then exits.
+
+use std::collections::HashMap;
+use std::f32::consts::PI;
+use std::path::PathBuf;
+
+use bevy::input::mouse::AccumulatedMouseMotion;
+use bevy::prelude::*;
+use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
+
+use crate::forest;
+use crate::voxel::cuboids;
+use crate::walk::{Beat, EYE_HEIGHT, Input, Stage, WALKTHROUGH, Walk};
+
+const LILAC_FOG: Color = Color::srgb(0.54, 0.51, 0.69);
+const DOOR_HINGE: Vec3 = vec3(-0.875, 1.62, -5.0);
+const WATCH_CENTRE: Vec3 = vec3(3.55, 1.25, -0.56);
+/// Door leaf swings toward the player, away from the walkway.
+const DOOR_OPEN: f32 = -1.75;
+/// Emissive palette: mushrooms, mushroom caps, lamp glass / portal.
+const GLOW: [([u8; 3], f32); 3] = [([0x66, 0xff, 0xda], 2.5), ([0x96, 0xff, 0xeb], 2.5), ([0xff, 0xbd, 0x66], 5.0)];
+const GOLD: [u8; 3] = [0xdc, 0x9c, 0x49];
+/// Lamp positions from the generator (x, y, z).
+const LAMPS: [Vec3; 4] = [vec3(-2.6, 3.45, 3.0), vec3(-3.0, 2.8, -2.0), vec3(2.5, 3.6, -4.0), vec3(3.0, 3.3, 5.0)];
+
+pub struct ForestPlugin;
+
+impl Plugin for ForestPlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(ClearColor(LILAC_FOG))
+            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.62, 0.64, 0.83), brightness: 450.0, ..default() })
+            .init_resource::<Walk>()
+            .init_resource::<Anim>()
+            .add_systems(Startup, setup)
+            .add_systems(Update, (control, animate, show).chain());
+        if let Ok(dir) = std::env::var("ALIS_AUTOPLAY") {
+            app.insert_resource(Autoplay { dir: dir.into(), cue: 0, done: 0, pending: false })
+                .add_systems(Update, autoplay.before(control));
+        }
+    }
+}
+
+#[derive(Resource, Default)]
+struct Anim {
+    door: f32,
+    hands: f32,
+}
+
+#[derive(Component)]
+struct Part(&'static str);
+
+#[derive(Component)]
+struct Prompt;
+
+#[derive(Component)]
+struct PortalLight;
+
+fn srgb(c: [u8; 3]) -> Color {
+    Color::srgb_u8(c[0], c[1], c[2])
+}
+
+fn setup(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut fonts: ResMut<Assets<Font>>,
+) {
+    let blocks = forest::load().unwrap_or_else(|line| panic!("forest.tsv: malformed line {line}"));
+
+    // Partition by (group, material kind) so animated groups stay separate entities.
+    #[derive(Hash, PartialEq, Eq, Clone, Copy)]
+    enum Kind {
+        Plain,
+        Gold,
+        Glow(usize),
+    }
+    let mut parts: HashMap<(&'static str, Kind), Vec<_>> = HashMap::new();
+    for b in &blocks {
+        let kind = match GLOW.iter().position(|(c, _)| *c == b.srgb) {
+            Some(i) => Kind::Glow(i),
+            None if b.srgb == GOLD => Kind::Gold,
+            None => Kind::Plain,
+        };
+        // sRGB hex → linear vertex colour (Bevy shades in linear space).
+        let rgba = LinearRgba::from(srgb(b.srgb)).to_f32_array();
+        parts.entry((b.group, kind)).or_default().push((b.centre, b.size, rgba));
+    }
+
+    let plain = materials.add(StandardMaterial { perceptual_roughness: 0.92, ..default() });
+    let gold = materials.add(StandardMaterial { metallic: 0.7, perceptual_roughness: 0.38, ..default() });
+    let glow: Vec<_> = GLOW
+        .iter()
+        .map(|(c, k)| {
+            materials.add(StandardMaterial {
+                emissive: LinearRgba::from(srgb(*c)) * *k,
+                perceptual_roughness: 0.6,
+                ..default()
+            })
+        })
+        .collect();
+
+    for ((group, kind), boxes) in parts {
+        let pivot = match group {
+            "door" => DOOR_HINGE,
+            "minute" | "hour" => WATCH_CENTRE,
+            _ => Vec3::ZERO,
+        };
+        let material = match kind {
+            Kind::Plain => plain.clone(),
+            Kind::Gold => gold.clone(),
+            Kind::Glow(i) => glow[i].clone(),
+        };
+        commands.spawn((
+            Part(group),
+            Mesh3d(meshes.add(cuboids(boxes, pivot))),
+            MeshMaterial3d(material),
+            Transform::from_translation(pivot),
+        ));
+    }
+
+    // Soft lilac sky light from behind the door, casting the forest's shadows.
+    commands.spawn((
+        DirectionalLight { color: Color::srgb(0.85, 0.78, 1.0), illuminance: 2200.0, shadow_maps_enabled: true, ..default() },
+        Transform::from_xyz(-4.0, 14.0, -18.0).looking_at(vec3(0.0, 0.0, 2.0), Vec3::Y),
+    ));
+    for at in LAMPS {
+        commands.spawn((
+            PointLight { color: Color::srgb(1.0, 0.72, 0.4), intensity: 90_000.0, range: 12.0, ..default() },
+            Transform::from_translation(at),
+        ));
+    }
+    commands.spawn((
+        PortalLight,
+        PointLight { color: Color::srgb(1.0, 0.7, 0.4), intensity: 0.0, range: 10.0, shadow_maps_enabled: true, ..default() },
+        Transform::from_xyz(0.0, 1.7, -5.6),
+    ));
+
+    commands.spawn((
+        Camera3d::default(),
+        // The prototype's focal length 1.52 → vertical FOV ≈ 66.7°.
+        Projection::Perspective(PerspectiveProjection { fov: 2.0 * (1.0f32 / 1.52).atan(), ..default() }),
+        DistanceFog { color: LILAC_FOG, falloff: FogFalloff::Linear { start: 6.0, end: 42.0 }, ..default() },
+        Transform::default(),
+    ));
+
+    let font = fonts.add(Font::from_bytes(include_bytes!("../assets/fonts/CormorantGaramond.ttf").to_vec()));
+    let text = |size: f32| TextFont { font: font.clone().into(), font_size: size.into(), ..default() };
+    let row = |pct: f32| Node {
+        position_type: PositionType::Absolute,
+        left: Val::Px(0.0),
+        right: Val::Px(0.0),
+        bottom: Val::Percent(pct),
+        justify_content: JustifyContent::Center,
+        ..default()
+    };
+    commands.spawn((row(93.0), children![(Text::new("A L I S   ·   ЛЕС ЗАБЫТЫХ ИМЁН"), text(16.0), TextColor(Color::srgb(1.0, 0.96, 0.85)))]));
+    commands.spawn((
+        row(11.0),
+        children![(
+            Node { padding: UiRect::axes(Val::Px(22.0), Val::Px(11.0)), ..default() },
+            BackgroundColor(Color::srgba(0.086, 0.07, 0.15, 0.86)),
+            children![(Prompt, Text::new(""), text(26.0), TextColor(Color::srgb(1.0, 0.96, 0.85)))],
+        )],
+    ));
+    commands.spawn((
+        row(4.0),
+        children![(
+            Text::new("W A S D   идти      мышь с зажатой кнопкой или ← →   осмотр      E   действие      R   заново"),
+            text(17.0),
+            TextColor(Color::srgb(0.93, 0.93, 0.93)),
+        )],
+    ));
+}
+
+fn control(
+    keys: Res<ButtonInput<KeyCode>>,
+    buttons: Res<ButtonInput<MouseButton>>,
+    motion: Res<AccumulatedMouseMotion>,
+    time: Res<Time>,
+    auto: Option<Res<Autoplay>>,
+    mut walk: ResMut<Walk>,
+    mut anim: ResMut<Anim>,
+) {
+    if auto.is_some() {
+        return;
+    }
+    if keys.just_pressed(KeyCode::KeyR) {
+        *walk = Walk::default();
+        *anim = Anim::default();
+        return;
+    }
+    if keys.just_pressed(KeyCode::KeyE) {
+        walk.act();
+    }
+    if buttons.pressed(MouseButton::Left) {
+        walk.look(motion.delta.x, motion.delta.y);
+    }
+    let axis = |pos: KeyCode, neg: KeyCode| keys.pressed(pos) as i8 as f32 - keys.pressed(neg) as i8 as f32;
+    let input = Input {
+        forward: axis(KeyCode::KeyW, KeyCode::KeyS),
+        right: axis(KeyCode::KeyD, KeyCode::KeyA),
+        turn: axis(KeyCode::ArrowRight, KeyCode::ArrowLeft),
+    };
+    walk.step(input, time.delta_secs());
+}
+
+/// Door swing and clock hands; both are derived from the quest stage.
+fn animate(time: Res<Time>, auto: Option<Res<Autoplay>>, walk: Res<Walk>, mut anim: ResMut<Anim>) {
+    // Autoplay advances in fixed 50 ms ticks so captures are reproducible.
+    let dt = if auto.is_some() { 0.05 } else { time.delta_secs().min(0.05) };
+    let target = if walk.stage >= Stage::DoorOpen { 1.0 } else { 0.0 };
+    anim.door += (target - anim.door).clamp(-dt, dt) * 1.2;
+    if walk.stage >= Stage::WatchAwake {
+        anim.hands += dt;
+    }
+}
+
+fn show(
+    walk: Res<Walk>,
+    anim: Res<Anim>,
+    mut cam: Single<&mut Transform, With<Camera3d>>,
+    mut parts: Query<(&Part, &mut Transform, &mut Visibility), Without<Camera3d>>,
+    mut prompt: Single<&mut Text, With<Prompt>>,
+    mut portal: Single<&mut PointLight, With<PortalLight>>,
+) {
+    **cam = Transform::from_xyz(walk.x, EYE_HEIGHT, walk.z)
+        .with_rotation(Quat::from_euler(EulerRot::YXZ, -walk.yaw, -walk.pitch, 0.0));
+    let ease = anim.door * anim.door * (3.0 - 2.0 * anim.door);
+    for (part, mut t, mut vis) in &mut parts {
+        match part.0 {
+            "potion" => *vis = if walk.stage == Stage::Start { Visibility::Inherited } else { Visibility::Hidden },
+            "door" => t.rotation = Quat::from_rotation_y(DOOR_OPEN * ease),
+            // Minute hand sweeps a turn every 4 s, hour hand twelve times slower.
+            "minute" => t.rotation = Quat::from_rotation_z(-anim.hands * PI / 2.0),
+            "hour" => t.rotation = Quat::from_rotation_z(-anim.hands * PI / 24.0),
+            _ => {}
+        }
+    }
+    portal.intensity = 250_000.0 * ease;
+    if prompt.0 != walk.prompt() {
+        prompt.0 = walk.prompt().into();
+    }
+}
+
+#[derive(Resource)]
+struct Autoplay {
+    dir: PathBuf,
+    /// Index into `script()`, steps done in the current cue, capture in flight.
+    cue: usize,
+    done: u32,
+    pending: bool,
+}
+
+enum Cue {
+    Beat(Beat),
+    /// Wait until animations settle, then save `<name>.png`.
+    Shot(&'static str),
+}
+
+/// Reference walkthrough plus a step back from the opened door to frame the passage.
+fn script() -> Vec<Cue> {
+    let step = |forward: f32, steps| Cue::Beat((Input { forward, ..default() }, false, steps));
+    let mut cues = vec![Cue::Shot("start")];
+    cues.extend(WALKTHROUGH[..WALKTHROUGH.len() - 1].iter().map(|&b| Cue::Beat(b)));
+    cues.extend([step(-1.0, 14), Cue::Shot("open"), step(1.0, 24), Cue::Shot("crossed")]);
+    cues
+}
+
+const SETTLE_FRAMES: u32 = 90;
+
+fn autoplay(mut commands: Commands, mut auto: ResMut<Autoplay>, mut walk: ResMut<Walk>, anim: Res<Anim>, mut exit: MessageWriter<AppExit>) {
+    if auto.pending {
+        return;
+    }
+    let script = script();
+    let Some(cue) = script.get(auto.cue) else {
+        info!("autoplay: final stage {:?}", walk.stage);
+        exit.write(if walk.stage == Stage::Crossed { AppExit::Success } else { AppExit::error() });
+        return;
+    };
+    match *cue {
+        Cue::Beat((input, act, steps)) => {
+            if act && auto.done == 0 {
+                walk.act();
+                info!("autoplay: E → {:?}", walk.stage);
+            }
+            walk.step(input, 0.05);
+            auto.done += 1;
+            if auto.done >= steps {
+                (auto.cue, auto.done) = (auto.cue + 1, 0);
+            }
+        }
+        Cue::Shot(name) => {
+            let moving = anim.door > 0.0 && anim.door < 0.99;
+            auto.done = if moving { 0 } else { auto.done + 1 };
+            if auto.done >= SETTLE_FRAMES {
+                let _ = std::fs::create_dir_all(&auto.dir);
+                let path = auto.dir.join(format!("{name}.png"));
+                info!("autoplay: capture {} at stage {:?} ({:.2}, {:.2})", path.display(), walk.stage, walk.x, walk.z);
+                auto.pending = true;
+                commands.spawn(Screenshot::primary_window()).observe(save_to_disk(path)).observe(
+                    |_: On<ScreenshotCaptured>, mut auto: ResMut<Autoplay>| auto.pending = false,
+                );
+                (auto.cue, auto.done) = (auto.cue + 1, 0);
+            }
+        }
+    }
+}

@@ -1,3 +1,17 @@
 # The user-global rustc-wrapper (kiln) needs mc.rs's lint driver; ALIS builds without it.
 [build]
 rustc-wrapper = ""
+# Share compiled dependencies with vendor/mcrs (same lockfile versions, flags and dep profile).
+target-dir = "vendor/mcrs/target"
+
+# Mirrors vendor/mcrs/.cargo/config.toml so dependency artifacts are reusable.
+[target.aarch64-apple-darwin]
+rustflags = ["-Zshare-generics=y", "-Zcache-proc-macros", "-Zunstable-options", "--jobs-frontend=4"]
+
+[unstable]
+codegen-backend = true
+embed-metadata = false
+fine-grain-locking = true
+checksum-freshness = true
+mtime-on-use = true
+feature-unification = true

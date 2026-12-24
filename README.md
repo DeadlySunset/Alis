@@ -11,15 +11,22 @@ Lewis Carroll's *Through the Looking-Glass*.
 
 ## Status
 
-**Stage 0 — Foundation (in progress).**
+**Stage 0 — Foundation** and **first location** (in progress).
 
 | Item | State |
 |---|---|
 | mc.rs pinned as submodule (`vendor/mcrs` @ `220e38c`) | ✅ |
 | Architecture & licence audit of mc.rs | ✅ [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| ALIS native app (`cargo run`), procedural voxel scene, screenshot capture | 🛠 written, **first build not yet verified** |
-| First location: "Forest of Forgotten Names" (cup → watch → white door) | 🛠 geometry + WebGL2 prototype in `tools/forest`, native port in progress |
-| mc.rs terrain renderer driven by ALIS data (no Minecraft JAR) | ⏳ next |
+| mc.rs native client builds and starts on macOS (reference only; it needs the Minecraft JAR) | ✅ verified |
+| ALIS native app builds and runs on macOS (Apple Silicon, Metal) | ✅ verified |
+| First location "Forest of Forgotten Names": cup → watch → white door, walkable | ✅ verified by automated walkthrough |
+| mc.rs terrain renderer driven by ALIS blocks/textures (no JAR) | 🛠 in progress (`src/bin/mcrs_terrain.rs`) |
+
+Native build, automated walkthrough (`ALIS_AUTOPLAY`):
+
+| Start | Door open |
+|---|---|
+| ![start](docs/screenshots/alis/forest-start.png) | ![open](docs/screenshots/alis/forest-open.png) |
 
 ALIS ships no Minecraft code paths, assets, JAR, registries or protocol, and needs no
 Minecraft, Java or launcher. All visual content is generated procedurally or with AI
@@ -33,8 +40,10 @@ Line Tools.
 ```sh
 git clone --recursive https://github.com/DeadlySunset/Alis.git
 cd Alis
-cargo run                                   # opens the "ALIS" window
+cargo run                                   # the first location in the "ALIS" window
+ALIS_AUTOPLAY=/tmp/walk cargo run           # play the walkthrough, save start/open/crossed PNGs
 ALIS_SCREENSHOT=/tmp/alis.png cargo run     # render one frame to PNG and exit
+ALIS_SCENE=foundation cargo run             # stage-0 procedural voxel test scene
 cargo test
 ```
 
@@ -42,9 +51,15 @@ Browser prototype of the first location (WebGL2, no build): open
 `tools/forest/ALIS.html`. Regenerate its geometry with `node tools/forest/build.cjs`
 (Node is only needed when the geometry changes).
 
+Controls: **WASD** walk · mouse drag or **← →** look · **E** act · **R** restart.
+
+The first build compiles Bevy and takes a while; `target/` lives in `vendor/mcrs/target`
+so ALIS and mc.rs share compiled dependencies.
+
 ## Layout
 
-- `src/` — ALIS app (Bevy 0.20.1).
+- `src/` — ALIS app (Bevy 0.20.1): `location.rs` (first location), `walk.rs` (its rules), `forest.rs` (geometry loader), `voxel.rs`, `scene.rs`.
+- `assets/fonts/` — Cormorant Garamond (SIL OFL 1.1, see `OFL.txt`).
 - `src/forest.tsv` — generated geometry of the first location (`tools/forest/forest.js`).
 - `vendor/mcrs` — [mc.rs](https://github.com/PfauLabs/mcrs) engine, git submodule.
 - `docs/ARCHITECTURE.md` — what is reused from mc.rs and how Minecraft is removed.

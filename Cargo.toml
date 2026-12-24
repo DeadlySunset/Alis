@@ -2,7 +2,6 @@
 name = "alis"
 version = "0.0.1"
 edition = "2024"
-license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace]
@@ -14,22 +13,50 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "std",
     "async_executor",
     "multi_threaded",
+    "bevy_asset",
     "bevy_log",
+    "bevy_state",
     "bevy_window",
     "bevy_winit",
     "bevy_render",
     "bevy_core_pipeline",
+    "bevy_image",
     "bevy_pbr",
-    "tonemapping_luts",
+    "bevy_text",
+    "bevy_ui",
+    "bevy_ui_render",
+    "default_font",
+    "keyboard",
+    "mouse",
     "png",
+    "tonemapping_luts",
+    "zstd_rust",
 ] }
-# Minecraft-free mc.rs crate: integer voxel positions/directions.
+# Minecraft-free mc.rs crates (see docs/ARCHITECTURE.md). Voxel positions:
 mcrs_voxel = { path = "vendor/mcrs/crates/base/vocab/mcrs_voxel" }
+# mc.rs mesher + deferred terrain renderer, used by src/bin/mcrs_terrain.rs.
+mcrs_minecraft_core = { path = "vendor/mcrs/crates/wire/core/mcrs_minecraft_core" }
+mcrs_minecraft_fog = { path = "vendor/mcrs/crates/render/shader/mcrs_minecraft_fog" }
+mcrs_minecraft_mesh = { path = "vendor/mcrs/crates/render/mesh/mcrs_minecraft_mesh" }
+mcrs_minecraft_mesh_block = { path = "vendor/mcrs/crates/render/mesh/mcrs_minecraft_mesh_block" }
+mcrs_minecraft_mesh_format = { path = "vendor/mcrs/crates/render/mesh/mcrs_minecraft_mesh_format" }
+mcrs_minecraft_render = { path = "vendor/mcrs/crates/render/world/mcrs_minecraft_render" }
+mcrs_minecraft_render_frame = { path = "vendor/mcrs/crates/render/world/mcrs_minecraft_render_frame" }
+mcrs_minecraft_render_layout = { path = "vendor/mcrs/crates/render/world/mcrs_minecraft_render_layout" }
+mcrs_minecraft_render_sprites = { path = "vendor/mcrs/crates/render/world/mcrs_minecraft_render_sprites" }
+mcrs_minecraft_render_terrain = { path = "vendor/mcrs/crates/render/world/mcrs_minecraft_render_terrain" }
+mcrs_minecraft_volume = { path = "vendor/mcrs/crates/data/storage/mcrs_minecraft_volume" }
 
+# Same dependency profile as vendor/mcrs, so the shared target dir reuses artifacts.
 [profile.dev]
-opt-level = 1
+opt-level = 0
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3
+codegen-backend = "llvm"
 debug = false
+
+[profile.dev.build-override]
+opt-level = 3
+codegen-backend = "llvm"

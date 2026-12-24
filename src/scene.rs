@@ -33,15 +33,15 @@ pub fn build_volume() -> Volume {
     let mut v = Volume::default();
 
     // Chessboard of 3×3 squares.
-    for x in -12..12 {
-        for z in -12..12 {
+    for x in -12..12_i32 {
+        for z in -12..12_i32 {
             let dark = (x.div_euclid(3) + z.div_euclid(3)) % 2 == 0;
             v.set(ivec3(x, -1, z), if dark { OBSIDIAN } else { IVORY });
         }
     }
 
     // Equilateral (lancet) arch: each side is an arc centred on the opposite springer.
-    let (half, spring, r) = (4, 7, 8.0_f32);
+    let (half, spring, r) = (4_i32, 7_i32, 8.0_f32);
     for z in -7..=-6 {
         for x in -half..=half {
             for y in 0..=spring + 8 {
