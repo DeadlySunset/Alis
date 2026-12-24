@@ -23,6 +23,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_core_pipeline",
     "bevy_image",
     "bevy_pbr",
+    "bevy_post_process",
     "bevy_text",
     "bevy_ui",
     "bevy_ui_render",
@@ -50,7 +51,8 @@ mcrs_minecraft_volume = { path = "vendor/mcrs/crates/data/storage/mcrs_minecraft
 
 # Same dependency profile as vendor/mcrs, so the shared target dir reuses artifacts.
 [profile.dev]
-opt-level = 0
+# ALIS itself at opt-level 1: per-frame animation over thousands of entities.
+opt-level = 1
 debug = "line-tables-only"
 
 [profile.dev.package."*"]

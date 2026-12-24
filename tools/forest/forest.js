@@ -1,13 +1,33 @@
 function forest(){
 let boxes=[],seed=245,group="floor"
 const rand=()=> (seed=seed*16807%2147483647)/2147483647,pick=a=>a[Math.floor(rand()*a.length)],{sin,cos,PI}=Math
+// Second stream for path detail, independent of the layout stream above.
+let seed2=991
+const rand2=()=> (seed2=seed2*16807%2147483647)/2147483647,pick2=a=>a[Math.floor(rand2()*a.length)]
 function b(x,y,z,w,h,d,c){boxes.push([group,...[x,y,z,w,h,d].map(v=>+v.toFixed(4)),c])}
 const gold='dc9c49',ivory='ffedd7',bark=['382838','503744','443044','372b42'],leaf=['22403f','306052','42684a','4c774c'],glow='ffbd66'
 b(0,-.35,0,44,.5,46,'273638')
 for(let x=-15;x<=15;x++)for(let z=-16;z<=14;z++){
 let path=Math.abs(x-.55*sin(z*.8))<1.6
 b(x,-.25+(path?0:rand()*.1-.06),z,1,.48,1,pick(path?['837280','98828a','857380','756877']:leaf))
-if(path)for(let i=-1;i<=1;i++)b(x+i*.325,.002,z+rand()*.08,.31,.05,.87,pick(['ad9390','98828a','857380','786777']))
+if(path){
+// Burn the six draws the old plank overlay used, so everything after the path stays put.
+for(let k=0;k<6;k++)rand()
+let edge=Math.abs(x-.55*sin(z*.8))>.75
+b(x,-.003,z,.98,.02,.98,pick2(['2f4d3b','37563f','3f5d45']))
+for(let sx of [-.25,.25])for(let sz of [-.25,.25]){
+if(rand2()<(edge?.35:.05)){
+let n=1+Math.floor(rand2()*3)
+group='grove'
+for(let k=0;k<n;k++){let h=.12+rand2()*.22;b(x+sx+rand2()*.3-.15,h/2,z+sz+rand2()*.3-.15,.05,h,.05,pick2(['4c774c','5a8a52','6a9a5a']))}
+group='floor'
+continue
+}
+let w=.33+.15*rand2(),d=.33+.15*rand2(),h=.07+.07*rand2()
+b(x+sx+(rand2()-.5)*.08,h/2-.02+rand2()*.025,z+sz+(rand2()-.5)*.08,w,h,d,pick2(['8a7a88','7d6f80','938593','6f6577','9a8c97']))
+if(rand2()<.3)b(x+sx+(rand2()-.5)*.2,h-.015+rand2()*.025,z+sz+(rand2()-.5)*.2,.14+.1*rand2(),.03,.12+.1*rand2(),pick2(['4c774c','5a8a52','42684a']))
+}
+}
 }
 group='grove'
 for(let side of [-1,1])for(let i=0;i<32;i++){
@@ -73,8 +93,17 @@ b(-2.8+r*cos(i*PI/15),.12+j*.18,2+r*sin(i*PI/15),.17,.18,.17,j==5?gold:ivory)
 }
 b(-2.8,.12,2,1,.2,1,ivory)
 for(let i=0;i<20;i++)b(-3.55+.38*cos(i*PI/10),.57+.35*sin(i*PI/10),2,.13,.13,.12,gold)
+// Infusion filling the cup: a teal surface with glinting cells, lighter at the rim.
+group='tea'
+for(let gx=-.6;gx<=.61;gx+=.08)for(let gz=-.6;gz<=.61;gz+=.08){
+let d=Math.hypot(gx,gz)
+if(d>.62)continue
+let k=Math.round(gx/.08)*7+Math.round(gz/.08)*3
+b(-2.8+gx,.93,2+gz,.08,.1,.08,d>.54?'5fae98':k%19==0?'96ffeb':k%2?'2f6f63':'3a7f70')
+}
+// The flask stands in the infusion, half sunk below the rim.
 group='potion'
-b(-2.8,1.34,2,.41,.49,.41,'66ffda');b(-2.8,1.61,2,.18,.16,.18,'96ffeb');b(-2.8,1.73,2,.22,.11,.22,gold);b(-2.8,1.34,2.22,.19,.16,.04,'eb678d')
+b(-2.8,1.04,2,.41,.49,.41,'66ffda');b(-2.8,1.31,2,.18,.16,.18,'96ffeb');b(-2.8,1.43,2,.22,.11,.22,gold);b(-2.8,1.04,2.22,.19,.16,.04,'eb678d')
 group='lamps'
 for(let [x,z,y] of [[-2.6,3,3.45],[-3,-2,2.8],[2.5,-4,3.6],[3,5,3.3]]){
 b(x,y+3.3,z,.05,6,.05,gold);b(x,y,z,.42,.59,.42,glow)

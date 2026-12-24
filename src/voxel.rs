@@ -81,8 +81,11 @@ impl Volume {
 /// mesh, positioned relative to `origin`. Used for non-grid geometry such as the forest.
 pub fn cuboids(boxes: impl IntoIterator<Item = ([f32; 3], [f32; 3], [f32; 4])>, origin: Vec3) -> Mesh {
     let (mut pos, mut nrm, mut col, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    for (c, s, rgba) in boxes {
-        let (c, s) = (Vec3::from(c) - origin, Vec3::from(s));
+    for (i, (c, s, rgba)) in boxes.into_iter().enumerate() {
+        // Inflate each box by a different 1–8 mm so coplanar faces of touching boxes
+        // never share a depth (z-fighting flickers as the camera moves).
+        let grow = 0.001 * (1 + i % 8) as f32;
+        let (c, s) = (Vec3::from(c) - origin, Vec3::from(s) + grow);
         for (dir, corners) in FACES {
             let base = pos.len() as u32;
             for k in corners {

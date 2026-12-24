@@ -1,13 +1,22 @@
 //! First location, "Forest of Forgotten Names": geometry from `forest.tsv`, rules from `walk.rs`.
 //!
 //! `ALIS_AUTOPLAY=<dir>` plays the reference walkthrough through the real systems and saves
-//! `start.png`, `open.png`, `crossed.png` into `<dir>`, then exits.
+//! `start.png`, `cup.png`, `watch.png`, `open.png`, `crossed.png` into `<dir>`, then exits.
+
+mod atmosphere;
+mod falling;
+mod hud;
+mod shafts;
+mod vegetation;
 
 use std::collections::HashMap;
 use std::f32::consts::PI;
 use std::path::PathBuf;
 
 use bevy::input::mouse::AccumulatedMouseMotion;
+use bevy::light::CascadeShadowConfigBuilder;
+use bevy::camera::Hdr;
+use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 
@@ -15,7 +24,7 @@ use crate::forest;
 use crate::voxel::cuboids;
 use crate::walk::{Beat, EYE_HEIGHT, Input, Stage, WALKTHROUGH, Walk};
 
-const LILAC_FOG: Color = Color::srgb(0.54, 0.51, 0.69);
+const LILAC_FOG: Color = Color::srgb(0.36, 0.37, 0.57);
 const DOOR_HINGE: Vec3 = vec3(-0.875, 1.62, -5.0);
 const WATCH_CENTRE: Vec3 = vec3(3.55, 1.25, -0.56);
 /// Door leaf swings toward the player, away from the walkway.
@@ -24,6 +33,9 @@ const DOOR_OPEN: f32 = -1.75;
 const GLOW: [([u8; 3], f32); 3] = [([0x66, 0xff, 0xda], 2.5), ([0x96, 0xff, 0xeb], 2.5), ([0xff, 0xbd, 0x66], 5.0)];
 const GOLD: [u8; 3] = [0xdc, 0x9c, 0x49];
 /// Lamp positions from the generator (x, y, z).
+/// Low sun behind the door: light position and aim, shared with the light shafts.
+const SUN_FROM: Vec3 = vec3(-4.0, 14.0, -18.0);
+const SUN_TO: Vec3 = vec3(0.0, 0.0, 2.0);
 const LAMPS: [Vec3; 4] = [vec3(-2.6, 3.45, 3.0), vec3(-3.0, 2.8, -2.0), vec3(2.5, 3.6, -4.0), vec3(3.0, 3.3, 5.0)];
 
 pub struct ForestPlugin;
@@ -31,11 +43,12 @@ pub struct ForestPlugin;
 impl Plugin for ForestPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ClearColor(LILAC_FOG))
-            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.62, 0.64, 0.83), brightness: 1100.0, ..default() })
+            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.62, 0.64, 0.83), brightness: 535.0, ..default() })
             .init_resource::<Walk>()
             .init_resource::<Anim>()
             .add_systems(Startup, setup)
-            .add_systems(Update, (control, animate, show).chain());
+            .add_systems(Update, (control, animate, show, atmosphere::drift).chain())
+            .add_systems(Update, (vegetation::sway, falling::fall, shafts::shimmer, hud::fade));
         if let Ok(dir) = std::env::var("ALIS_AUTOPLAY") {
             app.insert_resource(Autoplay { dir: dir.into(), cue: 0, done: 0, pending: false })
                 .add_systems(Update, autoplay.before(control));
@@ -69,6 +82,10 @@ fn setup(
     mut fonts: ResMut<Assets<Font>>,
 ) {
     let blocks = forest::load().unwrap_or_else(|line| panic!("forest.tsv: malformed line {line}"));
+    atmosphere::seed(&mut commands, &mut meshes, &mut materials, &blocks);
+    vegetation::spawn(&mut commands, &mut meshes, &mut materials, &blocks);
+    falling::spawn(&mut commands, &mut meshes, &mut materials);
+    shafts::spawn(&mut commands, &mut meshes, &mut materials);
 
     // Partition by (group, material kind) so animated groups stay separate entities.
     #[derive(Hash, PartialEq, Eq, Clone, Copy)]
@@ -78,7 +95,7 @@ fn setup(
         Glow(usize),
     }
     let mut parts: HashMap<(&'static str, Kind), Vec<_>> = HashMap::new();
-    for b in &blocks {
+    for b in blocks.iter().filter(|b| !vegetation::sways(b)) {
         let kind = match GLOW.iter().position(|(c, _)| *c == b.srgb) {
             Some(i) => Kind::Glow(i),
             None if b.srgb == GOLD => Kind::Gold,
@@ -90,6 +107,7 @@ fn setup(
     }
 
     let plain = materials.add(StandardMaterial { perceptual_roughness: 0.92, ..default() });
+    let unlit = materials.add(StandardMaterial { unlit: true, ..default() });
     let gold = materials.add(StandardMaterial { metallic: 0.7, perceptual_roughness: 0.38, ..default() });
     let glow: Vec<_> = GLOW
         .iter()
@@ -113,22 +131,20 @@ fn setup(
             Kind::Gold => gold.clone(),
             Kind::Glow(i) => glow[i].clone(),
         };
-        commands.spawn((
-            Part(group),
-            Mesh3d(meshes.add(cuboids(boxes, pivot))),
-            MeshMaterial3d(material),
-            Transform::from_translation(pivot),
-        ));
+        let (mesh, material) = if group == "portal" { (portal_glow(&boxes), unlit.clone()) } else { (cuboids(boxes, pivot), material) };
+        commands.spawn((Part(group), Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), Transform::from_translation(pivot)));
     }
 
     // Warm low sun from behind the door, casting the forest's shadows.
     commands.spawn((
-        DirectionalLight { color: Color::srgb(1.0, 0.8, 0.66), illuminance: 4200.0, shadow_maps_enabled: true, ..default() },
-        Transform::from_xyz(-4.0, 14.0, -18.0).looking_at(vec3(0.0, 0.0, 2.0), Vec3::Y),
+        DirectionalLight { color: Color::srgb(1.0, 0.8, 0.66), illuminance: 2650.0, shadow_maps_enabled: true, ..default() },
+        // Tight cascades over the walkable clearing: sharper, steadier tree shadows.
+        CascadeShadowConfigBuilder { num_cascades: 3, first_cascade_far_bound: 7.0, maximum_distance: 32.0, ..default() }.build(),
+        Transform::from_translation(SUN_FROM).looking_at(SUN_TO, Vec3::Y),
     ));
     for at in LAMPS {
         commands.spawn((
-            PointLight { color: Color::srgb(1.0, 0.72, 0.4), intensity: 90_000.0, range: 12.0, ..default() },
+            PointLight { color: Color::srgb(1.0, 0.72, 0.4), intensity: 72_000.0, range: 7.0, ..default() },
             Transform::from_translation(at),
         ));
     }
@@ -140,9 +156,12 @@ fn setup(
 
     commands.spawn((
         Camera3d::default(),
+        // HDR target so emissive caps, lamps and the portal bloom softly.
+        Hdr,
+        Bloom { intensity: 0.22, ..Bloom::NATURAL },
         // The prototype's focal length 1.52 → vertical FOV ≈ 66.7°.
         Projection::Perspective(PerspectiveProjection { fov: 2.0 * (1.0f32 / 1.52).atan(), ..default() }),
-        DistanceFog { color: LILAC_FOG, falloff: FogFalloff::Linear { start: 6.0, end: 42.0 }, ..default() },
+        DistanceFog { color: LILAC_FOG, falloff: FogFalloff::Linear { start: 5.0, end: 29.0 }, ..default() },
         Transform::default(),
     ));
 
@@ -156,7 +175,8 @@ fn setup(
         justify_content: JustifyContent::Center,
         ..default()
     };
-    commands.spawn((row(93.0), children![(Text::new("A L I S   ·   ЛЕС ЗАБЫТЫХ ИМЁН"), text(16.0), TextColor(Color::srgb(1.0, 0.96, 0.85)))]));
+    let (title_colour, hint_colour) = (Color::srgb(1.0, 0.96, 0.85), Color::srgb(0.93, 0.93, 0.93));
+    commands.spawn((row(93.0), children![(Text::new("A L I S   ·   ЛЕС ЗАБЫТЫХ ИМЁН"), text(16.0), TextColor(title_colour), hud::FadeAfter { delay: 6.0, base: title_colour })]));
     commands.spawn((
         row(11.0),
         children![(
@@ -170,9 +190,31 @@ fn setup(
         children![(
             Text::new("W A S D   идти      мышь с зажатой кнопкой или ← →   осмотр      E   действие      R   заново"),
             text(17.0),
-            TextColor(Color::srgb(0.93, 0.93, 0.93)),
+            TextColor(hint_colour),
+            hud::FadeAfter { delay: 3.0, base: hint_colour },
         )],
     ));
+}
+
+/// The light beyond the door: a sunset seen through it, gold low, rose, then lilac high.
+/// Slices of the portal box with HDR vertex colours, so bloom picks up the warm bottom.
+fn portal_glow(boxes: &[([f32; 3], [f32; 3], [f32; 4])]) -> Mesh {
+    const STOPS: [(f32, [f32; 3]); 4] = [(0.0, [3.2, 1.9, 0.7]), (0.35, [2.4, 1.15, 0.9]), (0.7, [1.5, 0.85, 1.4]), (1.0, [0.8, 0.7, 1.5])];
+    let colour = |k: f32| {
+        let i = STOPS.iter().rposition(|(at, _)| *at <= k).unwrap_or(0).min(STOPS.len() - 2);
+        let ((a, ca), (b, cb)) = (STOPS[i], STOPS[i + 1]);
+        let t = ((k - a) / (b - a)).clamp(0.0, 1.0);
+        [0, 1, 2].map(|c| ca[c] + (cb[c] - ca[c]) * t)
+    };
+    const SLICES: usize = 16;
+    let slices = boxes.iter().flat_map(|&(c, s, _)| {
+        (0..SLICES).map(move |i| {
+            let k = (i as f32 + 0.5) / SLICES as f32;
+            let [r, g, b] = colour(k);
+            ([c[0], c[1] - s[1] / 2.0 + s[1] * k, c[2]], [s[0], s[1] / SLICES as f32, s[2]], [r, g, b, 1.0])
+        })
+    });
+    cuboids(slices.collect::<Vec<_>>(), Vec3::ZERO)
 }
 
 fn control(
@@ -232,6 +274,8 @@ fn show(
     for (part, mut t, mut vis) in &mut parts {
         match part.0 {
             "potion" => *vis = if walk.stage == Stage::Start { Visibility::Inherited } else { Visibility::Hidden },
+            // Once stepped through, the light is around the player, not a slab at the eye.
+            "portal" => *vis = if walk.stage == Stage::Crossed { Visibility::Hidden } else { Visibility::Inherited },
             "door" => t.rotation = Quat::from_rotation_y(DOOR_OPEN * ease),
             // Minute hand sweeps a turn every 4 s, hour hand twelve times slower.
             "minute" => t.rotation = Quat::from_rotation_z(-anim.hands * PI / 2.0),
@@ -266,7 +310,10 @@ fn script() -> Vec<Cue> {
     let mut cues = vec![Cue::Shot("start")];
     let turn = |turn: f32, steps| Cue::Beat((Input { turn, ..default() }, false, steps));
     // Up to the watch being woken, step back to frame its face, then return.
-    cues.extend(WALKTHROUGH[..6].iter().map(|&b| Cue::Beat(b)));
+    // Beside the cup, glance left into it before taking the flask.
+    cues.extend(WALKTHROUGH[..2].iter().map(|&b| Cue::Beat(b)));
+    cues.extend([step(-1.0, 7), turn(-1.0, 6), Cue::Shot("cup"), turn(1.0, 6), step(1.0, 7)]);
+    cues.extend(WALKTHROUGH[2..6].iter().map(|&b| Cue::Beat(b)));
     cues.extend([step(-1.0, 12), turn(1.0, 4), Cue::Shot("watch"), turn(-1.0, 4), step(1.0, 12)]);
     cues.extend(WALKTHROUGH[6..WALKTHROUGH.len() - 1].iter().map(|&b| Cue::Beat(b)));
     cues.extend([step(-1.0, 14), Cue::Shot("open"), step(1.0, 24), Cue::Shot("crossed")]);

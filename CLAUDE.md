@@ -54,6 +54,7 @@ mc.rs), wgpu 30, WGSL/WESL, Metal on macOS; Windows/Linux later.
 cargo run                                         # first location, window "ALIS"
 ALIS_AUTOPLAY=/tmp/walk cargo run                 # scripted walkthrough → start/watch/open/crossed.png, exit 0 on success
 ALIS_SCREENSHOT=/tmp/alis.png cargo run           # one frame after warm-up, then exit
+ALIS_FPS=1 cargo run                              # frame rate every 2 s
 ALIS_SCENE=foundation cargo run                   # stage-0 procedural voxel scene
 ALIS_TERRAIN=block|chunk cargo run --bin mcrs_terrain   # mc.rs terrain renderer with ALIS blocks
 cargo test                                        # loader, walk rules, mesher
@@ -73,7 +74,11 @@ F12 in the running app saves `screenshots/alis-<ms>.png` (untracked).
 ## Layout
 
 - `src/main.rs` — app, scene selection, screenshot capture.
-- `src/location.rs` — first location: meshes per group, lights, fog, UI, controls, autoplay.
+- `src/location.rs` — first location: meshes per group, lights, fog, bloom, UI, controls, autoplay.
+- `src/location/` — atmosphere modules, each with its own spawn + update system:
+  `atmosphere.rs` (mist, fireflies, pollen, butterflies, birds, halos, portal motes),
+  `vegetation.rs` (wind in ground plants), `falling.rs` (leaves, petals),
+  `shafts.rs` (light shafts), `hud.rs` (title/hint fade).
 - `src/walk.rs` — first-walk rules (stages, triggers, collision, prompts), engine-free + tests.
 - `src/forest.rs` + `src/forest.tsv` — geometry loader and generated table (keep together).
 - `src/voxel.rs` — sparse voxel volume, face-culled mesher, `cuboids` box merger.
@@ -91,3 +96,7 @@ F12 in the running app saves `screenshots/alis-<ms>.png` (untracked).
 After any change to rendering or scene content, run the autoplay or screenshot command,
 look at the PNGs, and refresh `docs/screenshots/` before committing. Never present the
 Bevy PBR path as the mc.rs integration — label which renderer made each frame.
+
+Pitfalls seen so far: a mesh scaled to ~0 next to the camera put NaNs into the HDR target
+and bloom blacked out the whole frame (hide such objects instead); coplanar box faces
+z-fight (`cuboids` inflates each box by 1–8 mm); moving canopy shadows read as flicker.

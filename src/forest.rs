@@ -45,8 +45,8 @@ mod tests {
     #[test]
     fn forest_is_complete() {
         let blocks = load().unwrap();
-        assert_eq!(blocks.len(), 6576);
-        for id in ["portal", "potion", "door", "frame", "watch", "minute", "hour", "cup", "lamps"] {
+        assert_eq!(blocks.len(), 7145);
+        for id in ["portal", "potion", "door", "frame", "watch", "minute", "hour", "cup", "tea", "lamps"] {
             assert!(blocks.iter().any(|b| b.group == id), "missing group {id}");
         }
     }

@@ -20,14 +20,15 @@ Lewis Carroll's *Through the Looking-Glass*.
 | mc.rs native client builds and starts on macOS (reference only; it needs the Minecraft JAR) | ✅ verified |
 | ALIS native app builds and runs on macOS (Apple Silicon, Metal) | ✅ verified |
 | First location "Forest of Forgotten Names": cup → watch → white door, walkable | ✅ verified by automated walkthrough |
+| Atmosphere: drifting ground mist, fireflies that scatter from the player, pollen, voxel butterflies and birds, lamp/mushroom halos, portal motes, bloom, light shafts, falling leaves and petals, wind in the plants, fading hints, mossy stone path | ✅ |
 | mc.rs mesher + deferred terrain renderer driven by ALIS blocks and procedural textures, no JAR | ✅ one block and one 16³ section (`cargo run --bin mcrs_terrain`) |
 | ALIS location rendered through mc.rs terrain | ⏳ next (the location still uses the Bevy PBR path) |
 
 Native build, automated walkthrough (`ALIS_AUTOPLAY`):
 
-| Start | Watch awake | Door open |
-|---|---|---|
-| ![start](docs/screenshots/alis/forest-start.png) | ![watch](docs/screenshots/alis/forest-watch.png) | ![open](docs/screenshots/alis/forest-open.png) |
+| Start | The cup | Watch awake | Door open |
+|---|---|---|---|
+| ![start](docs/screenshots/alis/forest-start.png) | ![cup](docs/screenshots/alis/forest-cup.png) | ![watch](docs/screenshots/alis/forest-watch.png) | ![open](docs/screenshots/alis/forest-open.png) |
 
 mc.rs renderer with ALIS data (`ALIS_TERRAIN=block|chunk cargo run --bin mcrs_terrain`):
 
@@ -48,8 +49,9 @@ Line Tools.
 git clone --recursive https://github.com/DeadlySunset/Alis.git
 cd Alis
 cargo run                                   # the first location in the "ALIS" window
-ALIS_AUTOPLAY=/tmp/walk cargo run           # play the walkthrough, save start/watch/open/crossed PNGs
+ALIS_AUTOPLAY=/tmp/walk cargo run           # play the walkthrough, save start/cup/watch/open/crossed PNGs
 ALIS_SCREENSHOT=/tmp/alis.png cargo run     # render one frame to PNG and exit
+ALIS_FPS=1 cargo run                        # log frame rate every 2 s
 ALIS_SCENE=foundation cargo run             # stage-0 procedural voxel test scene
 ALIS_TERRAIN=chunk cargo run --bin mcrs_terrain   # mc.rs terrain renderer, ALIS blocks
 cargo test

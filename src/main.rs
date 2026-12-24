@@ -3,6 +3,7 @@
 //!
 //! `ALIS_SCREENSHOT=out.png cargo run` renders, saves one frame and exits.
 //! `ALIS_AUTOPLAY=dir cargo run` plays the first walk and saves key frames.
+//! `ALIS_FPS=1` logs the frame rate every 2 s.
 //! F12 saves `screenshots/alis-<ms>.png` interactively.
 
 mod forest;
@@ -41,6 +42,9 @@ fn main() -> AppExit {
         app.add_plugins(location::ForestPlugin);
     }
 
+    if std::env::var_os("ALIS_FPS").is_some() {
+        app.add_systems(Update, log_fps);
+    }
     if let Ok(path) = std::env::var("ALIS_SCREENSHOT") {
         app.insert_resource(AutoCapture(path))
             .add_systems(Update, auto_capture);
@@ -124,4 +128,14 @@ fn auto_capture(mut commands: Commands, auto: Res<AutoCapture>, mut frame: Local
         .observe(|_: On<ScreenshotCaptured>, mut exit: MessageWriter<AppExit>| {
             exit.write(AppExit::Success);
         });
+}
+
+/// `ALIS_FPS=1`: log the average frame rate and worst frame every 2 s.
+fn log_fps(time: Res<Time>, mut acc: Local<(f32, u32, f32)>) {
+    let dt = time.delta_secs();
+    *acc = (acc.0 + dt, acc.1 + 1, acc.2.max(dt));
+    if acc.0 >= 2.0 {
+        info!("fps {:.1}, worst frame {:.1} ms", acc.1 as f32 / acc.0, acc.2 * 1000.0);
+        *acc = (0.0, 0, 0.0);
+    }
 }
