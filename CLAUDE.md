@@ -76,9 +76,10 @@ F12 in the running app saves `screenshots/alis-<ms>.png` (untracked).
 - `src/main.rs` — app, scene selection, screenshot capture.
 - `src/location.rs` — first location: meshes per group, lights, fog, bloom, UI, controls, autoplay.
 - `src/location/` — atmosphere modules, each with its own spawn + update system:
-  `atmosphere.rs` (mist, fireflies, pollen, butterflies, birds, halos, portal motes),
+  `atmosphere.rs` (fireflies, pollen, butterflies, birds, halos, portal motes),
+  `mist.rs` (volumetric mist; sun shafts through it),
   `vegetation.rs` (wind in ground plants), `falling.rs` (leaves, petals),
-  `shafts.rs` (light shafts), `hud.rs` (title/hint fade), `teapot.rs` (pouring teapot,
+  `hud.rs` (title/hint fade), `teapot.rs` (pouring teapot,
   floating flask).
 - `src/walk.rs` — first-walk rules (stages, triggers, collision, prompts), engine-free + tests.
 - `src/forest.rs` + `src/forest.tsv` — geometry loader and generated table (keep together).

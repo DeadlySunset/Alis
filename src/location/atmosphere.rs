@@ -8,7 +8,7 @@ use std::f32::consts::TAU;
 
 #[derive(Clone, Copy)]
 enum Kind {
-    Fog, Lamp, Cap, Firefly, Pollen, Threshold, Wing { bird: bool, side: f32 },
+    Lamp, Cap, Firefly, Pollen, Threshold, Wing { bird: bool, side: f32 },
 }
 
 #[derive(Component)]
@@ -71,7 +71,6 @@ pub(super) fn seed(
     materials: &mut Assets<StandardMaterial>,
     blocks: &[crate::forest::Block],
 ) {
-    let mist = meshes.add(disc([0.40,0.43,0.68], 0.075));
     let amber = meshes.add(disc([1.0,0.49,0.12], 0.56));
     let jade = meshes.add(disc([0.12,1.0,0.77], 0.22));
     let spark = meshes.add(disc([1.0,0.91,0.29], 1.0));
@@ -103,15 +102,6 @@ pub(super) fn seed(
         state = state.wrapping_mul(1664525).wrapping_add(1013904223);
         (state >> 8) as f32 / 16777216.0
     };
-    // Ground mist: many faint, roundish puffs at scattered depths, so no layer reads as a band.
-    let mut fog_rand = {
-        let mut s = 77_u32;
-        move || { s = s.wrapping_mul(1664525).wrapping_add(1013904223); (s >> 8) as f32 / 16777216.0 }
-    };
-    for _ in 0..FOG_PUFFS {
-        let p = vec3(fog_rand()*11.0-5.5, 0.05+fog_rand()*0.35, fog_rand()*19.0-10.0);
-        add(p, Kind::Fog, fog_rand()*TAU, &mist);
-    }
     for i in 0..128 {
         let p = vec3(rand()*9.0-4.5, 0.5+rand()*2.9, rand()*13.0-6.5);
         let phase = rand()*TAU;
@@ -137,7 +127,6 @@ pub(super) fn seed(
 
 const FIREFLY_REACH: f32 = 2.2;
 const NEAR: f32 = 0.3;
-const FOG_PUFFS: usize = 34;
 
 pub(super) fn drift(
     time: Res<Time>, mut clock: Local<f32>, auto: Option<Res<Autoplay>>,
@@ -154,18 +143,6 @@ pub(super) fn drift(
         tr.translation = fx.home;
         tr.rotation = face;
         let r = match fx.kind {
-            Kind::Fog => {
-                let v = a + t * 0.07;
-                tr.translation += vec3(0.9*(v*0.8).sin(), 0.06*(v*1.3).cos(), 0.5*v.cos());
-                // Face the eye around Y only, so the puffs don't tilt with the view.
-                tr.rotation = Quat::from_rotation_y(-walk.yaw);
-                let size = 2.2 + 0.9 * (a*3.1).sin().abs();
-                // Thin out as the player walks into a puff instead of filling the screen.
-                let near = ((tr.translation.distance(eye) - 0.5) / 2.5).clamp(0.0, 1.0);
-                tr.scale = vec3(size*1.5, size*0.6, 1.0) * near.max(0.02);
-                *vis = if near <= 0.0 { Visibility::Hidden } else { Visibility::Inherited };
-                continue;
-            }
             Kind::Lamp | Kind::Cap => {
                 let lamp = matches!(fx.kind, Kind::Lamp);
                 tr.translation += toward_eye * if lamp { 0.38 } else { 0.29 };

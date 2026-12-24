@@ -33,11 +33,19 @@ if(rand2()<.3)b(x+sx+(rand2()-.5)*.2,h-.015+rand2()*.025,z+sz+(rand2()-.5)*.2,.1
 }
 }
 }
+// Trees. The original pass still runs silently (muted) so the layout stream, and with
+// it every plant placed after the trees, stays exactly where it was; it only records
+// where each tree stands. Shapes come from their own stream.
+let muted=false,stands=[]
+const real=b
+b=(...a)=>{if(!muted)real(...a)}
+muted=true
 group='grove'
 for(let side of [-1,1])for(let i=0;i<32;i++){
 let x=side*(4+i%4*3+rand()*1.7),z=12-Math.floor(i/4)*4+rand()*2
 if(i%4==0&&z>-6&&z<7)x+=side*2
 let h=8+rand()*6
+stands.push([side,x,z,h])
 for(let j=0;j<13;j++){
 let r=1.1+2/(j+1)
 b(x+side*sin(j*.46)*.52,j*h/13,z,r,h/13+.1,r,pick(bark))
@@ -52,6 +60,63 @@ b(x-side*j*.44,2.25-j*.32,z+.15*j,1,.15,1,pick(leaf))
 }
 }
 }
+muted=false
+let seed3=1471
+const r3=()=> (seed3=seed3*16807%2147483647)/2147483647,pick3=a=>a[Math.floor(r3()*a.length)],span=(a,c)=>a+(c-a)*r3()
+const barks=[['382838','2f2230','44303f'],['503744','45303c','5a4050'],['443044','3a2a3c','4f3a4c'],['372b42','2e2438','42344e']]
+const leaves=[['22403f','306052','42684a','4c774c'],['3d5a3a','4d6b3f','5b7a45','35502f'],['3b3a5a','4a4670','2f3d55','55507a']]
+group='trees'
+for(let [side,x,z,h] of stands){
+const kind=r3()<.6?'oak':r3()<.6?'tall':'leaning'
+const bark=pick3(barks),leaf=kind=='tall'&&r3()<.5?leaves[2]:pick3(leaves)
+const n=Math.round(span(12,16)),seg=h/n
+const r0=kind=='tall'?span(.5,.75):span(.85,1.35),flare=span(1,2.2)*(kind=='tall'?.5:1)
+const lean=kind=='leaning'?-side*span(.06,.11):span(-.03,.03),twist=span(.2,.6),ph=r3()*6.3,leanz=span(-.04,.04)
+const at=j=>[x+lean*j*seg+twist*sin(j*.5+ph),z+leanz*j*seg+.5*twist*cos(j*.4+ph)]
+for(let j=0;j<n;j++){
+const [cx,cz]=at(j),r=r0*(1-.55*j/n)+flare*Math.exp(-j*.9)
+b(cx,j*seg,cz,r,seg+.1,r,pick3(bark))
+if(r3()<.35){const a=r3()*6.3;b(cx+cos(a)*r*.45,j*seg+span(-.2,.2),cz+sin(a)*r*.45,r*.45,seg*.7,r*.45,pick3(bark))}
+}
+// Roots arch out and down; never into the walkway (|x| < 4.45).
+for(let k=0,m=Math.round(span(3,5));k<m;k++){
+const a=k*6.3/m+span(-.4,.4),len=span(1.2,2.1)*(kind=='tall'?.7:1)
+for(let s2=1;s2<=4;s2++){
+const t=s2/4,rx=x+cos(a)*len*t,rz=z+sin(a)*len*t
+if(Math.abs(rx)<4.45)break
+const y=.9*(1-t)**1.5,th=.7*(1-t*.6)
+b(rx,y,rz,th,th*.8,th,pick3(bark))
+if(s2<4&&r3()<.5)b(rx,y+th*.45,rz,th*.9,.08,th*.9,pick3(leaf))
+}
+}
+const clump=(cx,cy,cz,count,size)=>{
+for(let k=0;k<count;k++){
+const w=span(size*.6,size),d=span(size*.6,size)
+b(cx+span(-1.2,1.2)*size*.6,cy+span(-.5,.6)*size*.5,cz+span(-1.2,1.2)*size*.6,w,span(.5,1.1)*size*.55,d,pick3(leaf))
+}
+if(kind!='oak'||r3()<.3)for(let k=0,v=Math.round(span(2,5));k<v;k++){
+const len=span(.6,2.2)
+b(cx+span(-1,1)*size*.5,cy-size*.3-len/2,cz+span(-1,1)*size*.5,.06,len,.06,pick3(leaf))
+}
+}
+const branches=kind=='oak'?Math.round(span(3,5)):kind=='tall'?Math.round(span(1,3)):Math.round(span(2,3))
+for(let k=0;k<branches;k++){
+const j0=Math.floor(span(.45,.9)*n),[bx,bz]=at(j0)
+const a=r3()<.6?(side>0?3.14:0)+span(-1.1,1.1):r3()*6.3
+const len=kind=='tall'?span(1.4,2.4):span(2,4.5),rise=span(.25,.7)
+let px=bx,py=j0*seg,pz=bz
+for(let s2=1;s2<=6;s2++){
+const t=s2/6,th=.55-.3*t
+px=bx+cos(a)*len*t;pz=bz+sin(a)*len*t;py=j0*seg+len*rise*t+(kind=='leaning'?-.4*t*t*len:0)
+b(px,py,pz,th,th,th,pick3(bark))
+}
+clump(px,py+.3,pz,Math.round(span(5,9)),span(1.5,2.6))
+}
+const [tx,tz]=at(n-1)
+clump(tx,h,tz,Math.round(span(8,12)),kind=='tall'?span(1.6,2.2):span(2.2,3))
+}
+b=real
+group='grove'
 for(let i=0;i<680;i++){
 let x=(i%2?1:-1)*(1.95+rand()*10),z=rand()*24-14,y=rand()*.42
 b(x,y*.5,z,.125,y+.1,.13,pick(leaf))

@@ -6,7 +6,7 @@
 mod atmosphere;
 mod falling;
 mod hud;
-mod shafts;
+mod mist;
 mod teapot;
 mod vegetation;
 
@@ -15,7 +15,7 @@ use std::f32::consts::PI;
 use std::path::PathBuf;
 
 use bevy::input::mouse::AccumulatedMouseMotion;
-use bevy::light::CascadeShadowConfigBuilder;
+use bevy::light::{CascadeShadowConfigBuilder, VolumetricFog, VolumetricLight};
 use bevy::camera::Hdr;
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
@@ -40,7 +40,7 @@ const GLOW: [([u8; 3], f32); 5] = [
 ];
 const GOLD: [u8; 3] = [0xdc, 0x9c, 0x49];
 /// Lamp positions from the generator (x, y, z).
-/// Low sun behind the door: light position and aim, shared with the light shafts.
+/// Low sun behind the door: light position and aim.
 const SUN_FROM: Vec3 = vec3(-4.0, 14.0, -18.0);
 const SUN_TO: Vec3 = vec3(0.0, 0.0, 2.0);
 const LAMPS: [Vec3; 4] = [vec3(-2.6, 3.45, 3.0), vec3(-3.0, 2.8, -2.0), vec3(2.5, 3.6, -4.0), vec3(3.0, 3.3, 5.0)];
@@ -55,7 +55,7 @@ impl Plugin for ForestPlugin {
             .init_resource::<Anim>()
             .add_systems(Startup, setup)
             .add_systems(Update, (control, animate, show, atmosphere::drift).chain())
-            .add_systems(Update, (vegetation::sway, falling::fall, shafts::shimmer, hud::fade, teapot::pour));
+            .add_systems(Update, (vegetation::sway, falling::fall, mist::drift, hud::fade, teapot::pour));
         if let Ok(dir) = std::env::var("ALIS_AUTOPLAY") {
             app.insert_resource(Autoplay { dir: dir.into(), cue: 0, done: 0, pending: false })
                 .add_systems(Update, autoplay.before(control));
@@ -87,12 +87,13 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut fonts: ResMut<Assets<Font>>,
+    mut images: ResMut<Assets<Image>>,
 ) {
     let blocks = forest::load().unwrap_or_else(|line| panic!("forest.tsv: malformed line {line}"));
     atmosphere::seed(&mut commands, &mut meshes, &mut materials, &blocks);
     vegetation::spawn(&mut commands, &mut meshes, &mut materials, &blocks);
     falling::spawn(&mut commands, &mut meshes, &mut materials);
-    shafts::spawn(&mut commands, &mut meshes, &mut materials);
+    mist::spawn(&mut commands, &mut images);
     teapot::spawn(&mut commands, &mut meshes, &mut materials);
 
     // Partition by (group, material kind) so animated groups stay separate entities.
@@ -149,6 +150,8 @@ fn setup(
     commands.spawn((
         DirectionalLight { color: Color::srgb(1.0, 0.8, 0.66), illuminance: 2650.0, shadow_maps_enabled: true, ..default() },
         // Tight cascades over the walkable clearing: sharper, steadier tree shadows.
+        // Shines through the mist: the canopy's shadow map carves the light shafts.
+        VolumetricLight,
         CascadeShadowConfigBuilder { num_cascades: 3, first_cascade_far_bound: 7.0, maximum_distance: 32.0, ..default() }.build(),
         Transform::from_translation(SUN_FROM).looking_at(SUN_TO, Vec3::Y),
     ));
@@ -169,6 +172,7 @@ fn setup(
         // HDR target so emissive caps, lamps and the portal bloom softly.
         Hdr,
         Bloom { intensity: 0.22, ..Bloom::NATURAL },
+        VolumetricFog { ambient_color: Color::srgb(0.55, 0.55, 0.85), ambient_intensity: 0.06, step_count: 48, jitter: 0.6 },
         // The prototype's focal length 1.52 → vertical FOV ≈ 66.7°.
         Projection::Perspective(PerspectiveProjection { fov: 2.0 * (1.0f32 / 1.52).atan(), ..default() }),
         DistanceFog { color: LILAC_FOG, falloff: FogFalloff::Linear { start: 5.0, end: 29.0 }, ..default() },
