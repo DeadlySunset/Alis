@@ -1,0 +1,7 @@
+const fs=require('fs')
+process.chdir(__dirname)
+const src=fs.readFileSync('forest.js','utf8')
+const rows=Function(src+';return forest()')()
+fs.writeFileSync('../../src/forest.tsv',rows.map(b=>b.join('\t')).join('\n'))
+fs.writeFileSync('ALIS.html',fs.readFileSync('game.html','utf8').replace('/*SCENE*/',()=>src))
+require('./check.cjs')

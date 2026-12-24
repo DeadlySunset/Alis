@@ -1,0 +1,9 @@
+target/
+**/target/
+screenshots/
+.idea/
+*.iml
+.DS_Store
+.env*
+*.log
+*.jar

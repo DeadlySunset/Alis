@@ -1,0 +1,154 @@
+# ALIS architecture — stage 0 (foundation)
+
+Audit of mc.rs at **`220e38c093934ff864111e37db85de6a9dba237d`** (`vendor/mcrs`, 0.6.0,
+Minecraft 26.4 target, Bevy 0.20.1, wgpu 30, nightly-2026-09-02).
+Paths below are relative to `vendor/mcrs/`.
+
+## 1. Integration choice
+
+**Git submodule pinned to a commit**, used through Cargo `path` dependencies from the
+ALIS root crate (`Cargo.toml`, `[workspace] exclude = ["vendor"]`).
+
+- Why not a crates.io/git Cargo dependency: we will modify engine sources; a submodule
+  gives us a real working tree with history, upstream `git pull`/rebase and our own
+  branch.
+- Why not copying crates into ALIS: loses upstream history and makes merges manual.
+- Modification workflow: fork `PfauLabs/mcrs` → point `.gitmodules` at the fork →
+  commit ALIS changes on an `alis` branch inside `vendor/mcrs` → bump the submodule
+  pointer in ALIS. Until we need the first change, the submodule tracks upstream.
+- mc.rs crates keep `*.workspace = true` fields; Cargo resolves them against
+  `vendor/mcrs/Cargo.toml`, so ALIS can depend on any crate by path without edits.
+- ALIS uses the same toolchain file and the same Bevy version, so any mc.rs crate is
+  type compatible with ALIS systems (one `bevy_ecs`, one `glam 0.33`).
+
+## 2. How the mc.rs native client is built
+
+```
+main.rs → native::run()
+  1. mcrs_minecraft_client_jar::vanilla_data(InstalledOrDownloaded)   ← hard exit if missing
+     downloads client.jar 26.4 (piston-data.mojang.com, sha1-pinned, 42.6 MB)
+     or reuses ~/Library/Application Support/minecraft/versions/26.4/26.4.jar,
+     unpacks the data pack to ~/Library/Caches/mcrs/vanilla/<sha1>/
+  2. vanilla::register — background fetch: resource files from the JAR into an
+     in-memory Bevy Dir; fonts + panorama from resources.download.minecraft.net;
+     Bedrock entity files from github.com/Mojang/bedrock-samples
+  3. DefaultPlugins + ClientPlugins (assets, input, camera, sky) + GUI plugins
+     + ClientCorePlugins (network, registries) + LocalServerPlugin (singleplayer
+     = a full integrated mc.rs server over the Minecraft protocol)
+  4. ClientTerrainPlugin — glue: block registry → BlockInfo catalog + sprite atlas
+     → mesher → render_terrain uploads
+```
+
+There is no code path that starts the client without the Mojang JAR: `ClientJar::At`
+also checks the pinned Mojang SHA-1. Singleplayer is a local server speaking the
+Minecraft protocol to the client.
+
+## 3. Renderer
+
+Not `bevy_pbr`. A custom wgpu 30 deferred voxel renderer that lives inside Bevy's
+render sub-app and hooks Core3d sets (`render_frame/src/world_pass.rs`,
+`mcrs_minecraft_render/src/terrain_plugin.rs`): own G-buffer, Hi-Z occlusion,
+GPU culling, arenas, lightmap, sky, fog, world text. Shaders are WESL (`wesl 0.6`)
+plus a few WGSL, under `render_layout/src/shaders/include`, `mcrs_minecraft_render/src/shaders`,
+`render_frame/src/shaders`, `light_render/src/shaders`, `entity_gpu/src/shaders`.
+
+Input contract (`render_terrain/src/upload.rs`): a queue of
+`Upload::{Sprites(SpriteUpload), Geometry(Placement), Tints{..}}`. Sprites are texture
+array layers + a sprite table; geometry is packed greedy quads from the mesher.
+**Neither type mentions Minecraft** — `render_terrain` depends only on Bevy, wgpu,
+bytemuck and other `render_*`/`mesh_format`/`fog` crates. The Minecraft part is who
+fills the queue: `client_terrain` (~4.8k lines) builds the catalog from vanilla block
+definitions and the Java resource pack.
+
+Mesher (`mesh/mcrs_minecraft_mesh`): `Scratch::mesh_section(world: &(impl BlockVolume +
+LightVolume), catalog: &[BlockInfo], …)`. State ids are `u16` indices into our own
+catalog; 16³ sections; 0–15 light nibbles; tint slots; fluids. A plain 16³ `u16`
+array already works as a volume (test in `section_mesh.rs`). Deps: `mcrs_voxel`,
+`mesh_block`, `mesh_format`, `glam`, `mcrs_minecraft_core`, `mcrs_minecraft_volume`.
+
+## 4. Minecraft dependency map
+
+| Dependency | Where it enters | Needed by |
+|---|---|---|
+| Client JAR (data pack + resource pack) | `data/registry/mcrs_minecraft_client_jar`, `app/mcrs_minecraft_client/src/native.rs:119`, `vanilla.rs` | client boot, registries, block models, textures, server |
+| Mojang asset CDN (fonts, panorama) | `client_jar/src/asset_object.rs`, `index_objects.json` | GUI font, title screen |
+| Bedrock samples (entity geometry) | `client_jar/build.rs`, `bedrock_objects.json` | entity rendering |
+| Vanilla block/item corpus | `assets/mcrs/{block_definition,item_definition,reports,…}` (generated from the game) | `mcrs_minecraft_block`, items, light engine, physics shapes |
+| Generated key enums (`minecraft:*`) | `*_key` crates (`@generated`) | everything above data layer |
+| Minecraft protocol | `wire/*`, `data/protocol/*`, `network/*` | client↔server, even singleplayer |
+| Mojang auth / servers | `network`, `session` | online mode |
+| Java resource-pack format | `resource_set`, `block_model`, `model_file`, `resource_pack` | block/item models |
+| Minecraft GUI atlas & font | `render/gui/*`, `app/gui/*` | all screens |
+
+## 5. Reuse plan
+
+| Component | Verdict | Reason |
+|---|---|---|
+| `render_terrain`, `render_deferred`, `render_frame`, `render_format`, `render_layout`, `render_sprites`, `render_probe`, `mcrs_minecraft_render` (terrain/sky plugins) | **Reuse** | Inputs are generic uploads; deps are only Bevy, wgpu, mesh_format, fog |
+| WESL shaders | **Reuse, then restyle** | Generic deferred voxel shading; retune lightmap/fog/sky for the ALIS look |
+| `mcrs_minecraft_mesh`, `mesh_block`, `mesh_format` | **Reuse** | Mesh a `u16` palette against our `BlockInfo` catalog |
+| `mcrs_voxel`, `numeric`, `trig`, `mcrs_molang*`, `fog`, `metrics` | **Reuse** | No Minecraft deps (`mcrs_voxel` already used by ALIS) |
+| `mcrs_engine_link`, `mcrs_engine_store`, `mcrs_engine_cell` | **Reuse** | Generic ECS/threading plumbing |
+| `mcrs_minecraft_volume`, `chunk`, `core` | **Adapt** | Generic section storage, but `core` drags wire/VarInt; trim in the fork |
+| collision crates, `pathfind` | **Adapt** | Nearly generic; replace `entity_key`/`team` |
+| `light_engine` | **Adapt** | Replace `BlockDefinitions` flags with the ALIS block table |
+| `client_capture` (`MCRS_CAPTURE`, offscreen, trigger file) | **Adapt** | Mechanism is generic, its deps are not |
+| `worldgen_density_jit`, `noise`, `random` | **Avoid for now** | Tied to data-pack schema & vanilla seeds; mc.rs worldgen is outside its clean room (IP risk). ALIS writes its own generators |
+| `block_model`, `resource_set`, `item_model` | **Rewrite** | Java resource-pack baker; `resource_set` depends on `client_jar` |
+| `mcrs_minecraft_block`, `*_key` | **Rewrite** | Generated Minecraft keys + extracted corpus → ALIS block table |
+| `client_terrain`, `client_light`, `mcrs_minecraft_client` app, `vanilla.rs` | **Rewrite** | Glue requiring JAR, registries, protocol |
+| `client_jar`, `registry*`, `datapack`, `wire/*`, `protocol*`, `network/*`, `engine/host`, `vanilla/*`, `session` | **Drop** | Mojang data, protocol, login, servers |
+| `font`, `gui_*`, `render_panorama`, entity library/view | **Rewrite** | Minecraft font, GUI atlas, Bedrock entity assets |
+| `assets/mcrs/*` | **Drop** | Data extracted from Minecraft |
+
+## 6. Plan to remove Minecraft dependencies
+
+ALIS never builds the mc.rs client app. It builds its own app from the reusable crates:
+
+1. **Stage 0 (done):** ALIS window + procedural voxel scene on Bevy 0.20.1 `bevy_pbr`
+   (same Bevy as mc.rs), `mcrs_voxel` positions, own materials, screenshot capture.
+   This is a stand-in renderer, not the target.
+2. **Stage 1 — mc.rs terrain renderer with ALIS data:** add `render_terrain` +
+   `mcrs_minecraft_render` plugins to ALIS; write `alis_terrain` (replacement for
+   `client_terrain`): ALIS block table → `Vec<BlockInfo>`, procedural textures →
+   `SpriteUpload`, `mesh_section` over our 16³ sections → `Upload::Geometry`.
+   Remove `bevy_pbr` once the stage-0 scene renders through mc.rs.
+3. **Trim the fork:** cut `mcrs_minecraft_core`'s wire dependency, replace
+   `mcrs_minecraft_random` in `mesh_block` variant picking, rename what we touch.
+4. Own block/material registry, light-engine adaptation, collision/physics adaptation.
+5. Own GUI/font (procedural or AI-generated; SDF font from an OFL font).
+6. Networking only if/when multiplayer is designed — an ALIS protocol, not Minecraft's.
+
+## 7. Screenshot mechanism
+
+- ALIS: `ALIS_SCREENSHOT=/path/out.png cargo run` — fixed camera, waits 90 frames for
+  pipelines, saves via Bevy `Screenshot` + `save_to_disk`, exits with status 0.
+  F12 saves interactively into `screenshots/`.
+- mc.rs (reference): `MCRS_CAPTURE=/abs/out.png` (+`MCRS_RESOLUTION`), F2, trigger
+  file `capture` in `MCRS_SCREENSHOT_DIR`; feature `scene` for scripted frames.
+
+## 8. Licenses
+
+- **mc.rs:** `MIT OR Apache-2.0` (workspace-wide; no crate declares otherwise).
+  `LICENSE-VALENCE-MIT` covers code derived from Valence (`mcrs_minecraft_resource`,
+  `mcrs_minecraft_text`) — keep it if ALIS ships those crates.
+- **Bevy 0.20, wgpu 30, glam:** `MIT OR Apache-2.0`.
+- Notable transitive licenses in mc.rs's lockfile: cranelift/regalloc2
+  (Apache-2.0 WITH LLVM-exception), ICU (Unicode-3.0), webpki-roots
+  (CDLA-Permissive-2.0), encase (MIT-0), notify (CC0), ring (Apache-2.0 AND ISC),
+  tikv-jemalloc-sys / tracy-client-sys (BSD). No GPL/MPL found among cached crates;
+  run `cargo deny check licenses` before any release.
+- **Not code, but legally relevant:** `assets/mcrs/*` is extracted Minecraft data;
+  mc.rs worldgen crates were written outside its clean-room rule. ALIS uses neither.
+- Redistribution: ship the MIT and Apache-2.0 texts (and `LICENSE-VALENCE-MIT` if
+  applicable) with binaries; keep copyright notices.
+
+## 9. Self-build requirements (macOS)
+
+- Mac with Metal; Xcode Command Line Tools.
+- `rustup` — the pinned nightly installs from `rust-toolchain.toml` automatically.
+  mc.rs needs nightly for the `-Z` flags / cranelift backend in its `.cargo/config.toml`;
+  ALIS pins the same nightly to stay compatible with mc.rs crates.
+- `git clone --recursive` (or `git submodule update --init`).
+- Disk: a few GB for ALIS `target/`; the full mc.rs client build needs much more.
+- Nothing from Minecraft, Java or any launcher.

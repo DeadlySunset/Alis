@@ -1,0 +1,3 @@
+# The user-global rustc-wrapper (kiln) needs mc.rs's lint driver; ALIS builds without it.
+[build]
+rustc-wrapper = ""

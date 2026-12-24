@@ -1,0 +1,3 @@
+[submodule "vendor/mcrs"]
+	path = vendor/mcrs
+	url = https://github.com/PfauLabs/mcrs.git
