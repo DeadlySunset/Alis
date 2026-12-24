@@ -136,7 +136,7 @@ array already works as a volume (test in `section_mesh.rs`). Deps: `mcrs_voxel`,
 
 ALIS never builds the mc.rs client app. It builds its own app from the reusable crates:
 
-1. **Stage 0 (done):** see 6a. ALIS window + procedural voxel scene on Bevy 0.20.1 `bevy_pbr`
+1. **Stage 0 (done):** see 6a. **Stage 1:** see 6b. ALIS window + procedural voxel scene on Bevy 0.20.1 `bevy_pbr`
    (same Bevy as mc.rs), `mcrs_voxel` positions, own materials, screenshot capture.
    This is a stand-in renderer, not the target.
 2. **Stage 1 — mc.rs terrain renderer with ALIS data:** add `render_terrain` +
@@ -168,6 +168,57 @@ ALIS never builds the mc.rs client app. It builds its own app from the reusable 
   entity pass that writes the G-buffer.
 - Emissive ALIS blocks don't light their surroundings yet: the adapter's `LightVolume`
   returns a constant. Next step: the mc.rs light engine with an ALIS block table.
+
+## 6b. Stage 1 results (2026-12-25)
+
+**Hybrid render** (fork `DeadlySunset/mcrs@62284df`, branch `alis`). Order per frame:
+mc.rs world chain (upload → cull → sky → G-buffer → Hi-Z → lighting → overlay → forward →
+present) → Bevy opaque/alpha-mask (loads colour and depth) → Bevy transparent → volumetric
+fog → bloom → upscaling. Fork changes: forward pass stores depth (`StoreOp::Store`); the
+world chain runs `.before(main_opaque_pass_3d)`; resource `HybridMeshes` keeps Bevy's opaque
+pass and bins; resource `WorldScale { blocks_per_unit }` scales the relative view matrix.
+Camera: `Msaa::Off`, `Tonemapping::None` (mc.rs output is display-referred; tonemapping it
+again darkens and desaturates), depth usage `RENDER_ATTACHMENT | TEXTURE_BINDING`, `Hdr` ok.
+Projection, near plane and reverse-Z are Bevy's own on both sides, so depths compare.
+Verified on screen (`docs/screenshots/mcrs/hybrid-*.png`): terrain hides Bevy meshes and
+Bevy meshes hide terrain; a cube sunk into the floor; a translucent orb shows the wall;
+unlit HDR emissive blooms; volumetric fog depth-tests the world; animation works.
+Known limits: terrain is lit by mc.rs's lightmap, so Bevy lights and shadows don't reach it
+(stage 3); translucent terrain writes no depth, so Bevy meshes behind water would draw on
+top; only one 3D camera; MSAA off (use FXAA/SMAA, not TAA).
+
+**ALIS block table on mc.rs.** `assets/blocks/alis.blocks.json` (57 blocks, `alis:*`). mc.rs's
+own `build_block_definitions` loads it (generated Bedrock-style JSON per block) into a real
+`BlockDefinitions`; the same table gives the mesher catalog and sprites. Couplings to fix in
+the fork later: air is detected by vanilla key indices (`Block::Air/CaveAir/VoidAir`); the
+schema makes Minecraft gameplay components mandatory (redstone, instrument, explosion).
+
+**Main game on mc.rs** (`cargo run`). The walkway ground (x −5.5…5.5, z −7.5…9.5 m: tiles,
+path stones, moss) is rasterised into an mc.rs `SparseVolume` (paletted 16³ sections),
+meshed by mc.rs's `Scratch::mesh_section`, uploaded as one `Placement` and drawn by mc.rs's
+`TerrainPlugin`. Everything else stays Bevy for now. `ALIS_RENDER=bevy` keeps the previous
+all-Bevy path; `ALIS_VOXEL=4|8` picks the scale.
+
+**Voxel scale study** (same walkway, MacBook M1 8 GB, debug build with optimised deps):
+
+| | 1/4 m | 1/8 m |
+|---|---|---|
+| voxels | 13 736 | 100 913 |
+| sections (non-empty) | 30 | 80 |
+| voxelize | 2.8 ms | 23 ms |
+| mc.rs mesher | 37 ms | 121 ms |
+| greedy quads | 270 | 1 269 |
+| draw groups | 107 | 316 |
+| GPU geometry | 86 KB | 357 KB |
+| process RSS (whole game) | 165 MB | 177 MB |
+| fps (whole game) | ≈14 | ≈14 |
+
+The all-Bevy path measured ≈14 fps and 200 MB at the same time: the machine was loaded
+(Spotlight indexing ~100% CPU, Discord, IntelliJ), so fps is background-bound and shows no
+measurable cost of the mc.rs world at either scale; it must be re-measured on an idle
+machine. Visually, 1/4 m merges the path stones into one slab and loses the moss gaps; 1/8 m
+keeps individual stones (`docs/screenshots/mcrs/ground-*.png`). Default for now: 1/8 m.
+Not fixed: stage 2 (all static geometry, ~100× the volume) decides with real numbers.
 
 ## 7. Screenshot mechanism
 

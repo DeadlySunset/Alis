@@ -4,3 +4,4 @@
 pub mod blocks;
 pub mod mesh;
 pub mod voxelize;
+pub mod render;

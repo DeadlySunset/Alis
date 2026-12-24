@@ -22,6 +22,10 @@ use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 
 use crate::forest;
+use alis::world::blocks::BlockTable;
+use alis::world::render::{WorldRenderPlugin, WorldUploads, camera_requirements, upload};
+use alis::world::voxelize::{MetreBox, Region, voxelize};
+use mcrs_minecraft_render_frame::WorldLight;
 use crate::voxel::cuboids;
 use crate::walk::{Beat, EYE_HEIGHT, Input, Stage, WALKTHROUGH, Walk};
 
@@ -45,6 +49,23 @@ const SUN_FROM: Vec3 = vec3(-4.0, 14.0, -18.0);
 const SUN_TO: Vec3 = vec3(0.0, 0.0, 2.0);
 const LAMPS: [Vec3; 4] = [vec3(-2.6, 3.45, 3.0), vec3(-3.0, 2.8, -2.0), vec3(2.5, 3.6, -4.0), vec3(3.0, 3.3, 5.0)];
 
+/// The part of the clearing whose ground lives in mc.rs sections (stage 1): the walkway.
+const MCRS_GROUND: Region = Region { min: [-5.5, -7.5], max: [5.5, 9.5] };
+
+/// Voxels per metre of the mc.rs world, or `None` with `ALIS_RENDER=bevy` (the previous,
+/// all-Bevy path, kept until the mc.rs one is verified). `ALIS_VOXEL=4|8`, default 8.
+fn mcrs_voxels() -> Option<u32> {
+    if std::env::var("ALIS_RENDER").as_deref() == Ok("bevy") {
+        return None;
+    }
+    Some(std::env::var("ALIS_VOXEL").ok().and_then(|v| v.parse().ok()).filter(|n| [2, 4, 8, 16].contains(n)).unwrap_or(8))
+}
+
+#[derive(Resource, Clone, Copy)]
+struct McrsWorld {
+    per_metre: u32,
+}
+
 pub struct ForestPlugin;
 
 impl Plugin for ForestPlugin {
@@ -56,6 +77,20 @@ impl Plugin for ForestPlugin {
             .add_systems(Startup, setup)
             .add_systems(Update, (control, animate, show, atmosphere::drift).chain())
             .add_systems(Update, (vegetation::sway, falling::fall, mist::drift, hud::fade, teapot::pour));
+        if let Some(per_metre) = mcrs_voxels() {
+            let sky = LILAC_FOG.to_srgba();
+            app.insert_resource(McrsWorld { per_metre }).add_plugins(WorldRenderPlugin {
+                per_metre,
+                sky: [sky.red, sky.green, sky.blue],
+                fog: (5.0, 29.0),
+                light: WorldLight {
+                    ambient: [0.14, 0.12, 0.2, 1.0],
+                    sky_light: [0.6, 0.6, 0.8, 1.0],
+                    block_light: [1.0, 0.78, 0.5, 1.0],
+                    world_darkness: 0.0,
+                },
+            });
+        }
         if let Ok(dir) = std::env::var("ALIS_AUTOPLAY") {
             app.insert_resource(Autoplay { dir: dir.into(), cue: 0, done: 0, pending: false })
                 .add_systems(Update, autoplay.before(control));
@@ -88,6 +123,8 @@ fn setup(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut fonts: ResMut<Assets<Font>>,
     mut images: ResMut<Assets<Image>>,
+    mcrs: Option<Res<McrsWorld>>,
+    world_uploads: Option<Res<WorldUploads>>,
 ) {
     let blocks = forest::load().unwrap_or_else(|line| panic!("forest.tsv: malformed line {line}"));
     atmosphere::seed(&mut commands, &mut meshes, &mut materials, &blocks);
@@ -104,6 +141,40 @@ fn setup(
         Glow(usize),
     }
     let mut parts: HashMap<(&'static str, Kind), Vec<_>> = HashMap::new();
+    // Stage 1: the walkway ground goes to mc.rs sections; Bevy keeps the rest of it.
+    let mut ground = Vec::new();
+    let mut clipped = Vec::new();
+    let blocks: Vec<forest::Block> = blocks
+        .into_iter()
+        .filter(|b| {
+            if mcrs.is_none() || b.group != "floor" {
+                return true;
+            }
+            let m = MetreBox { centre: b.centre, size: b.size, srgb: b.srgb };
+            let inside = MCRS_GROUND.contains(b.centre[0] - b.size[0] / 2.0, b.centre[2] - b.size[2] / 2.0)
+                && MCRS_GROUND.contains(b.centre[0] + b.size[0] / 2.0 - 1e-4, b.centre[2] + b.size[2] / 2.0 - 1e-4);
+            let touches = !MCRS_GROUND.outside(&m).iter().any(|p| p.size == m.size);
+            if touches {
+                ground.push(m);
+            }
+            if !inside && touches {
+                clipped.extend(MCRS_GROUND.outside(&m).into_iter().map(|p| forest::Block { group: b.group, centre: p.centre, size: p.size, srgb: p.srgb }));
+            }
+            !touches
+        })
+        .collect();
+    let blocks: Vec<forest::Block> = blocks.into_iter().chain(clipped).collect();
+    if let (Some(mcrs), Some(world_uploads)) = (mcrs.as_deref(), world_uploads.as_deref()) {
+        match BlockTable::load() {
+            Ok(table) => {
+                let world = voxelize(&ground, MCRS_GROUND, mcrs.per_metre, &table);
+                let stats = upload(&world, &table, &world_uploads.0);
+                info!("mc.rs world: {stats:?}");
+            }
+            Err(e) => error!("ALIS block table: {e:?}"),
+        }
+    }
+
     for b in blocks.iter().filter(|b| !vegetation::sways(b)) {
         let kind = match GLOW.iter().position(|(c, _)| *c == b.srgb) {
             Some(i) => Kind::Glow(i),
@@ -167,7 +238,7 @@ fn setup(
         Transform::from_xyz(0.0, 1.7, -5.6),
     ));
 
-    commands.spawn((
+    let camera = commands.spawn((
         Camera3d::default(),
         // HDR target so emissive caps, lamps and the portal bloom softly.
         Hdr,
@@ -177,7 +248,10 @@ fn setup(
         Projection::Perspective(PerspectiveProjection { fov: 2.0 * (1.0f32 / 1.52).atan(), ..default() }),
         DistanceFog { color: LILAC_FOG, falloff: FogFalloff::Linear { start: 5.0, end: 29.0 }, ..default() },
         Transform::default(),
-    ));
+    )).id();
+    if mcrs.is_some() {
+        commands.entity(camera).insert(camera_requirements());
+    }
 
     let font = fonts.add(Font::from_bytes(include_bytes!("../assets/fonts/CormorantGaramond.ttf").to_vec()));
     let text = |size: f32| TextFont { font: font.clone().into(), font_size: size.into(), ..default() };

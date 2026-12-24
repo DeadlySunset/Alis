@@ -25,7 +25,7 @@ Lewis Carroll's *Through the Looking-Glass*.
 | Fork `DeadlySunset/mcrs` (branch `alis`) as the engine submodule | ✅ |
 | ALIS block table loaded by mc.rs's own block-definition loader (`alis:*`, 57 blocks) | ✅ |
 | Hybrid render: mc.rs world + Bevy meshes, one camera, shared depth, transparency, bloom, volumetric fog | ✅ verified (`mcrs_terrain`) |
-| First location on mc.rs sections in `cargo run` | 🛠 in progress |
+| First location ground on mc.rs sections in `cargo run` (walkway, 1/8 m voxels, mc.rs mesher + renderer) | ✅ the rest of the location still Bevy (stage 2) |
 
 Native build, automated walkthrough (`ALIS_AUTOPLAY`):
 
@@ -39,6 +39,7 @@ draws ALIS blocks from mc.rs paletted sections; Bevy meshes share its camera and
 | 1/4 m voxels | 1/8 m voxels |
 |---|---|
 | ![quarter](docs/screenshots/mcrs/hybrid-quarter-metre.png) | ![eighth](docs/screenshots/mcrs/hybrid-eighth-metre.png) |
+| ![quarter ground](docs/screenshots/mcrs/ground-quarter-metre.png) | ![eighth ground](docs/screenshots/mcrs/ground-eighth-metre.png) |
 
 ALIS ships no Minecraft code paths, assets, JAR, registries or protocol, and needs no
 Minecraft, Java or launcher. All visual content is generated procedurally or with AI
@@ -57,6 +58,8 @@ ALIS_AUTOPLAY=/tmp/walk cargo run           # play the walkthrough, save start/c
 ALIS_SCREENSHOT=/tmp/alis.png cargo run     # render one frame to PNG and exit
 ALIS_FPS=1 cargo run                        # log frame rate every 2 s
 ALIS_SCENE=foundation cargo run             # stage-0 procedural voxel test scene
+ALIS_VOXEL=4 cargo run                      # mc.rs ground at 1/4 m (default 1/8)
+ALIS_RENDER=bevy cargo run                  # previous all-Bevy path
 ALIS_SCALE=8 cargo run --bin mcrs_terrain   # hybrid render experiment
 cargo test
 ```

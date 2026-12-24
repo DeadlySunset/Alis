@@ -81,7 +81,9 @@ ALIS_SCREENSHOT=/tmp/alis.png cargo run           # one frame after warm-up, the
 ALIS_FPS=1 cargo run                              # frame rate every 2 s
 ALIS_SCENE=foundation cargo run                   # stage-0 procedural voxel scene
 ALIS_SCALE=4|8 cargo run --bin mcrs_terrain       # hybrid render: mc.rs world + Bevy meshes
-cargo test                                        # loader, walk rules, mesher
+cargo test                                        # loader, walk rules, blocks, voxelizer
+ALIS_VOXEL=4|8 cargo run                          # mc.rs ground scale (default 8)
+ALIS_RENDER=bevy cargo run                        # previous all-Bevy path
 node tools/forest/build.cjs                       # only when forest.js geometry changes
 ```
 
@@ -109,8 +111,12 @@ F12 in the running app saves `screenshots/alis-<ms>.png` (untracked).
 - `src/forest.rs` + `src/forest.tsv` — geometry loader and generated table (keep together).
 - `src/voxel.rs` — sparse voxel volume, face-culled mesher, `cuboids` box merger.
 - `src/scene.rs` — stage-0 procedural scene and textures.
-- `src/bin/mcrs_terrain.rs` — ALIS → mc.rs terrain renderer adapter (separate binary:
-  mc.rs `TerrainPlugin` removes Bevy's opaque pass).
+- `src/lib.rs`, `src/world/` — the ALIS world on mc.rs: `blocks.rs` (ALIS block table →
+  mc.rs `BlockDefinitions`, mesher catalog, sprites), `voxelize.rs` (boxes → mc.rs
+  `SparseVolume`), `mesh.rs` (mc.rs mesher → one `Placement`), `render.rs`
+  (`WorldRenderPlugin`: hybrid mc.rs `TerrainPlugin`, `WorldScale`, camera requirements).
+- `assets/blocks/alis.blocks.json` — the ALIS block table.
+- `src/bin/mcrs_terrain.rs` — hybrid render experiment (mc.rs world + Bevy meshes).
 - `tools/forest/` — deterministic generator `forest.js`, WebGL2 reference `ALIS.html`.
 - `assets/fonts/` — Cormorant Garamond (OFL; has Cyrillic, lacks `✧`).
 - `art/concept/` — concept art (visual targets only).
