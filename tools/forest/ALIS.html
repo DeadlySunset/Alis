@@ -107,7 +107,25 @@ b(-2.8+gx,.93,2+gz,.08,.1,.08,d>.54?'5fae98':k%19==0?'96ffeb':k%2?'2f6f63':'3a7f
 }
 // The flask stands in the infusion, half sunk below the rim.
 group='potion'
-b(-2.8,1.04,2,.41,.49,.41,'66ffda');b(-2.8,1.31,2,.18,.16,.18,'96ffeb');b(-2.8,1.43,2,.22,.11,.22,gold);b(-2.8,1.04,2.22,.19,.16,.04,'eb678d')
+b(-2.8,1.04,2,.41,.49,.41,'b07cff');b(-2.8,1.31,2,.18,.16,.18,'d9b8ff');b(-2.8,1.43,2,.22,.11,.22,gold);b(-2.8,1.04,2.22,.19,.16,.04,'eb678d')
+// Floating teapot left of the cup; its pivot (TEAPOT in location.rs) is the body centre.
+group='teapot'
+{
+let X=-4,Y=2.05,Z=2
+for(let j=0;j<7;j++){
+let r=.46*Math.sqrt(1-((j-3)/3.7)**2),n=Math.max(12,Math.round(r*50))
+for(let i=0;i<n;i++){
+// Roses on two staggered bands read as a pattern, not as a face.
+let a=i*2*PI/n,rose=(j==2&&i%4==0)||(j==4&&i%4==2),leafy=(j==2&&i%4==1)||(j==4&&i%4==3)
+b(X+r*cos(a),Y-.4+j*.12,Z+r*sin(a),.155,.125,.155,rose?'eb678d':leafy?'4c774c':j==6?gold:ivory)
+}
+}
+b(X,Y-.43,Z,.5,.06,.5,ivory)
+for(let i=0;i<14;i++)b(X+.2*cos(i*PI/7),Y+.37,Z+.2*sin(i*PI/7),.1,.06,.1,gold)
+b(X,Y+.38,Z,.3,.05,.3,ivory);b(X,Y+.46,Z,.09,.1,.09,gold)
+for(let k=0;k<6;k++)b(X+.42+k*.09,Y-.12+k*.07,Z,.12-k*.008,.11-k*.008,.12-k*.008,k==5?gold:ivory)
+for(let i=0;i<11;i++){let a=PI/2+i*PI/10;b(X-.48+.22*cos(a),Y+.02+.22*sin(a),Z,.08,.08,.08,gold)}
+}
 group='lamps'
 for(let [x,z,y] of [[-2.6,3,3.45],[-3,-2,2.8],[2.5,-4,3.6],[3,5,3.3]]){
 b(x,y+3.3,z,.05,6,.05,gold);b(x,y,z,.42,.59,.42,glow)

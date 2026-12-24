@@ -21,6 +21,7 @@ Lewis Carroll's *Through the Looking-Glass*.
 | ALIS native app builds and runs on macOS (Apple Silicon, Metal) | ✅ verified |
 | First location "Forest of Forgotten Names": cup → watch → white door, walkable | ✅ verified by automated walkthrough |
 | Atmosphere: drifting ground mist, fireflies that scatter from the player, pollen, voxel butterflies and birds, lamp/mushroom halos, portal motes, bloom, light shafts, falling leaves and petals, wind in the plants, fading hints, mossy stone path | ✅ |
+| Floating teapot that tilts and pours into the cup; the amethyst flask floats in the infusion | ✅ |
 | mc.rs mesher + deferred terrain renderer driven by ALIS blocks and procedural textures, no JAR | ✅ one block and one 16³ section (`cargo run --bin mcrs_terrain`) |
 | ALIS location rendered through mc.rs terrain | ⏳ next (the location still uses the Bevy PBR path) |
 

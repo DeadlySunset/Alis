@@ -50,12 +50,13 @@ impl Walk {
         (self.x - x).hypot(self.z - z) < r
     }
 
-    /// Walkable area: the glade, minus the cup and the watch, and the doorway
+    /// Walkable area: the glade, minus the cup, the teapot and the watch, and the doorway
     /// only once the door is open.
     fn walkable(&self, a: f32, b: f32) -> bool {
         a.abs() < 4.35
             && (-5.8..=9.0).contains(&b)
             && (a + 2.8).hypot(b - 2.0) > 1.03
+            && (a + 4.0).hypot(b - 2.0) > 0.8 // the teapot hovers at eye height
             && !(a > 1.63 && (b + 1.0).abs() < 0.64)
             && (b > -4.58 || (self.stage >= Stage::DoorOpen && a.abs() < 0.7))
     }

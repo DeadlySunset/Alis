@@ -7,6 +7,7 @@ mod atmosphere;
 mod falling;
 mod hud;
 mod shafts;
+mod teapot;
 mod vegetation;
 
 use std::collections::HashMap;
@@ -29,8 +30,14 @@ const DOOR_HINGE: Vec3 = vec3(-0.875, 1.62, -5.0);
 const WATCH_CENTRE: Vec3 = vec3(3.55, 1.25, -0.56);
 /// Door leaf swings toward the player, away from the walkway.
 const DOOR_OPEN: f32 = -1.75;
-/// Emissive palette: mushrooms, mushroom caps, lamp glass / portal.
-const GLOW: [([u8; 3], f32); 3] = [([0x66, 0xff, 0xda], 2.5), ([0x96, 0xff, 0xeb], 2.5), ([0xff, 0xbd, 0x66], 5.0)];
+/// Emissive palette: mushrooms, mushroom caps, lamp glass / portal, amethyst flask, its neck.
+const GLOW: [([u8; 3], f32); 5] = [
+    ([0x66, 0xff, 0xda], 0.9),
+    ([0x96, 0xff, 0xeb], 0.9),
+    ([0xff, 0xbd, 0x66], 5.0),
+    ([0xb0, 0x7c, 0xff], 1.6),
+    ([0xd9, 0xb8, 0xff], 1.2),
+];
 const GOLD: [u8; 3] = [0xdc, 0x9c, 0x49];
 /// Lamp positions from the generator (x, y, z).
 /// Low sun behind the door: light position and aim, shared with the light shafts.
@@ -48,7 +55,7 @@ impl Plugin for ForestPlugin {
             .init_resource::<Anim>()
             .add_systems(Startup, setup)
             .add_systems(Update, (control, animate, show, atmosphere::drift).chain())
-            .add_systems(Update, (vegetation::sway, falling::fall, shafts::shimmer, hud::fade));
+            .add_systems(Update, (vegetation::sway, falling::fall, shafts::shimmer, hud::fade, teapot::pour));
         if let Ok(dir) = std::env::var("ALIS_AUTOPLAY") {
             app.insert_resource(Autoplay { dir: dir.into(), cue: 0, done: 0, pending: false })
                 .add_systems(Update, autoplay.before(control));
@@ -86,6 +93,7 @@ fn setup(
     vegetation::spawn(&mut commands, &mut meshes, &mut materials, &blocks);
     falling::spawn(&mut commands, &mut meshes, &mut materials);
     shafts::spawn(&mut commands, &mut meshes, &mut materials);
+    teapot::spawn(&mut commands, &mut meshes, &mut materials);
 
     // Partition by (group, material kind) so animated groups stay separate entities.
     #[derive(Hash, PartialEq, Eq, Clone, Copy)]
@@ -124,6 +132,8 @@ fn setup(
         let pivot = match group {
             "door" => DOOR_HINGE,
             "minute" | "hour" => WATCH_CENTRE,
+            "teapot" => teapot::TEAPOT,
+            "potion" => teapot::POTION,
             _ => Vec3::ZERO,
         };
         let material = match kind {

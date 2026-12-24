@@ -73,7 +73,7 @@ pub(super) fn seed(
 ) {
     let mist = meshes.add(disc([0.40,0.43,0.68], 0.075));
     let amber = meshes.add(disc([1.0,0.49,0.12], 0.56));
-    let jade = meshes.add(disc([0.12,1.0,0.77], 0.44));
+    let jade = meshes.add(disc([0.12,1.0,0.77], 0.22));
     let spark = meshes.add(disc([1.0,0.91,0.29], 1.0));
     let petal = meshes.add(disc([1.0,0.78,0.91], 0.78));
     let wings = [meshes.add(wing(false)), meshes.add(wing(true))];
