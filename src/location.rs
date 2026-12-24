@@ -31,7 +31,7 @@ pub struct ForestPlugin;
 impl Plugin for ForestPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ClearColor(LILAC_FOG))
-            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.62, 0.64, 0.83), brightness: 450.0, ..default() })
+            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.62, 0.6, 0.86), brightness: 320.0, ..default() })
             .init_resource::<Walk>()
             .init_resource::<Anim>()
             .add_systems(Startup, setup)
@@ -121,9 +121,9 @@ fn setup(
         ));
     }
 
-    // Soft lilac sky light from behind the door, casting the forest's shadows.
+    // Warm low sun from behind the door, casting the forest's shadows.
     commands.spawn((
-        DirectionalLight { color: Color::srgb(0.85, 0.78, 1.0), illuminance: 2200.0, shadow_maps_enabled: true, ..default() },
+        DirectionalLight { color: Color::srgb(1.0, 0.8, 0.66), illuminance: 4200.0, shadow_maps_enabled: true, ..default() },
         Transform::from_xyz(-4.0, 14.0, -18.0).looking_at(vec3(0.0, 0.0, 2.0), Vec3::Y),
     ));
     for at in LAMPS {
@@ -264,7 +264,11 @@ enum Cue {
 fn script() -> Vec<Cue> {
     let step = |forward: f32, steps| Cue::Beat((Input { forward, ..default() }, false, steps));
     let mut cues = vec![Cue::Shot("start")];
-    cues.extend(WALKTHROUGH[..WALKTHROUGH.len() - 1].iter().map(|&b| Cue::Beat(b)));
+    let turn = |turn: f32, steps| Cue::Beat((Input { turn, ..default() }, false, steps));
+    // Up to the watch being woken, step back to frame its face, then return.
+    cues.extend(WALKTHROUGH[..6].iter().map(|&b| Cue::Beat(b)));
+    cues.extend([step(-1.0, 12), turn(1.0, 4), Cue::Shot("watch"), turn(-1.0, 4), step(1.0, 12)]);
+    cues.extend(WALKTHROUGH[6..WALKTHROUGH.len() - 1].iter().map(|&b| Cue::Beat(b)));
     cues.extend([step(-1.0, 14), Cue::Shot("open"), step(1.0, 24), Cue::Shot("crossed")]);
     cues
 }
