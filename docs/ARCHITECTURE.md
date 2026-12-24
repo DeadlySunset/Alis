@@ -105,7 +105,7 @@ array already works as a volume (test in `section_mesh.rs`). Deps: `mcrs_voxel`,
 
 ALIS never builds the mc.rs client app. It builds its own app from the reusable crates:
 
-1. **Stage 0 (done):** ALIS window + procedural voxel scene on Bevy 0.20.1 `bevy_pbr`
+1. **Stage 0 (done):** see 6a. ALIS window + procedural voxel scene on Bevy 0.20.1 `bevy_pbr`
    (same Bevy as mc.rs), `mcrs_voxel` positions, own materials, screenshot capture.
    This is a stand-in renderer, not the target.
 2. **Stage 1 — mc.rs terrain renderer with ALIS data:** add `render_terrain` +
@@ -118,6 +118,25 @@ ALIS never builds the mc.rs client app. It builds its own app from the reusable 
 4. Own block/material registry, light-engine adaptation, collision/physics adaptation.
 5. Own GUI/font (procedural or AI-generated; SDF font from an OFL font).
 6. Networking only if/when multiplayer is designed — an ALIS protocol, not Minecraft's.
+
+## 6a. Verified results (2026-12-24, MacBook Apple Silicon, 8 GB, macOS 26.5, Metal)
+
+- `vendor/mcrs` client: `RUSTC_WRAPPER= cargo build -p mcrs_minecraft_client` — 27 min, 8.4 GB `target/`.
+  Run with `BEVY_ASSET_ROOT=. MCRS_WORKSPACE_ROOT=.` (cargo sets them; a direct binary run
+  doesn't). It downloads the 26.4 JAR, bakes 1686 item models, uploads 1749 sprites and
+  shows the title screen. `MCRS_CAPTURE` times out without a world ("no columns loaded").
+- `src/bin/mcrs_terrain.rs`: the mc.rs mesher and `TerrainPlugin` draw ALIS blocks with
+  procedural sprites, no JAR: 1 block → 6 greedy quads, 16³ test section → 83 quads.
+  What it takes: `TerrainPlugin { budget, uploads }`; a camera with `Msaa::Off`,
+  `Tonemapping::None` and a sampled depth texture; `CameraOrigin` set every frame;
+  `WorldLight` inserted into the render sub-app (otherwise the lightmap stays black);
+  `WorldFog`. No patch to mc.rs is needed.
+- **Constraint:** `TerrainPlugin` removes Bevy's main opaque pass, so `bevy_pbr` meshes
+  can't share its camera. The location runs on the PBR path until its geometry is moved
+  onto mc.rs terrain; detail smaller than a block will need mc.rs's model quads or an
+  entity pass that writes the G-buffer.
+- Emissive ALIS blocks don't light their surroundings yet: the adapter's `LightVolume`
+  returns a constant. Next step: the mc.rs light engine with an ALIS block table.
 
 ## 7. Screenshot mechanism
 

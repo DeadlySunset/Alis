@@ -20,13 +20,20 @@ Lewis Carroll's *Through the Looking-Glass*.
 | mc.rs native client builds and starts on macOS (reference only; it needs the Minecraft JAR) | ✅ verified |
 | ALIS native app builds and runs on macOS (Apple Silicon, Metal) | ✅ verified |
 | First location "Forest of Forgotten Names": cup → watch → white door, walkable | ✅ verified by automated walkthrough |
-| mc.rs terrain renderer driven by ALIS blocks/textures (no JAR) | 🛠 in progress (`src/bin/mcrs_terrain.rs`) |
+| mc.rs mesher + deferred terrain renderer driven by ALIS blocks and procedural textures, no JAR | ✅ one block and one 16³ section (`cargo run --bin mcrs_terrain`) |
+| ALIS location rendered through mc.rs terrain | ⏳ next (the location still uses the Bevy PBR path) |
 
 Native build, automated walkthrough (`ALIS_AUTOPLAY`):
 
 | Start | Door open |
 |---|---|
 | ![start](docs/screenshots/alis/forest-start.png) | ![open](docs/screenshots/alis/forest-open.png) |
+
+mc.rs renderer with ALIS data (`ALIS_TERRAIN=block|chunk cargo run --bin mcrs_terrain`):
+
+| One block | Test section |
+|---|---|
+| ![block](docs/screenshots/mcrs/terrain-block.png) | ![chunk](docs/screenshots/mcrs/terrain-chunk.png) |
 
 ALIS ships no Minecraft code paths, assets, JAR, registries or protocol, and needs no
 Minecraft, Java or launcher. All visual content is generated procedurally or with AI
@@ -44,6 +51,7 @@ cargo run                                   # the first location in the "ALIS" w
 ALIS_AUTOPLAY=/tmp/walk cargo run           # play the walkthrough, save start/open/crossed PNGs
 ALIS_SCREENSHOT=/tmp/alis.png cargo run     # render one frame to PNG and exit
 ALIS_SCENE=foundation cargo run             # stage-0 procedural voxel test scene
+ALIS_TERRAIN=chunk cargo run --bin mcrs_terrain   # mc.rs terrain renderer, ALIS blocks
 cargo test
 ```
 
