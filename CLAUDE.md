@@ -80,7 +80,7 @@ ALIS_AUTOPLAY=/tmp/walk cargo run                 # scripted walkthrough → sta
 ALIS_SCREENSHOT=/tmp/alis.png cargo run           # one frame after warm-up, then exit
 ALIS_FPS=1 cargo run                              # frame rate every 2 s
 ALIS_SCENE=foundation cargo run                   # stage-0 procedural voxel scene
-ALIS_TERRAIN=block|chunk cargo run --bin mcrs_terrain   # mc.rs terrain renderer with ALIS blocks
+ALIS_SCALE=4|8 cargo run --bin mcrs_terrain       # hybrid render: mc.rs world + Bevy meshes
 cargo test                                        # loader, walk rules, mesher
 node tools/forest/build.cjs                       # only when forest.js geometry changes
 ```

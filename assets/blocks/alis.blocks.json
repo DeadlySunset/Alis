@@ -1,0 +1,18 @@
+{
+  "comment": "ALIS block table. One block per (family, colour); ids are alis:<family>_<index>. Textures are generated from `pattern` at startup. `light` is block light emission 0-15.",
+  "families": [
+    { "name": "soil",   "pattern": "speckle", "colors": ["273638"] },
+    { "name": "moss",   "pattern": "moss",    "colors": ["22403f", "306052", "42684a", "4c774c", "2f4d3b", "37563f", "3f5d45", "5a8a52", "6a9a5a", "35502f", "3d5a3a", "4d6b3f", "5b7a45"] },
+    { "name": "dusk_leaf", "pattern": "moss", "colors": ["3b3a5a", "4a4670", "2f3d55", "55507a"] },
+    { "name": "path_stone", "pattern": "stone", "colors": ["837280", "98828a", "857380", "756877", "8a7a88", "7d6f80", "938593", "6f6577", "9a8c97"] },
+    { "name": "bark",   "pattern": "bark",    "colors": ["382838", "2f2230", "44303f", "503744", "45303c", "5a4050", "443044", "3a2a3c", "4f3a4c", "372b42", "2e2438", "42344e"] },
+    { "name": "porcelain", "pattern": "glaze", "colors": ["ffedd7", "ebd2bc", "bde6d9"] },
+    { "name": "gilt",   "pattern": "glaze",   "colors": ["dc9c49"] },
+    { "name": "ink",    "pattern": "plain",   "colors": ["332439", "31223a", "513942"] },
+    { "name": "petal",  "pattern": "glaze",   "colors": ["ef85a4", "eb678d", "ffb1c6"] },
+    { "name": "infusion", "pattern": "glaze", "colors": ["5fae98", "2f6f63", "3a7f70"] },
+    { "name": "glowcap", "pattern": "glow",   "colors": ["66ffda", "96ffeb"], "light": 9 },
+    { "name": "lantern", "pattern": "glow",   "colors": ["ffbd66"], "light": 14 },
+    { "name": "amethyst", "pattern": "glow",  "colors": ["b07cff", "d9b8ff"], "light": 6 }
+  ]
+}

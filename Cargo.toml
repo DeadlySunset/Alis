@@ -36,7 +36,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
 ] }
 # Minecraft-free mc.rs crates (see docs/ARCHITECTURE.md). Voxel positions:
 mcrs_voxel = { path = "vendor/mcrs/crates/base/vocab/mcrs_voxel" }
-# mc.rs mesher + deferred terrain renderer, used by src/bin/mcrs_terrain.rs.
+# mc.rs world: block definitions, paletted sections, mesher, deferred terrain renderer.
 mcrs_minecraft_core = { path = "vendor/mcrs/crates/wire/core/mcrs_minecraft_core" }
 mcrs_minecraft_fog = { path = "vendor/mcrs/crates/render/shader/mcrs_minecraft_fog" }
 mcrs_minecraft_mesh = { path = "vendor/mcrs/crates/render/mesh/mcrs_minecraft_mesh" }
@@ -48,6 +48,10 @@ mcrs_minecraft_render_layout = { path = "vendor/mcrs/crates/render/world/mcrs_mi
 mcrs_minecraft_render_sprites = { path = "vendor/mcrs/crates/render/world/mcrs_minecraft_render_sprites" }
 mcrs_minecraft_render_terrain = { path = "vendor/mcrs/crates/render/world/mcrs_minecraft_render_terrain" }
 mcrs_minecraft_volume = { path = "vendor/mcrs/crates/data/storage/mcrs_minecraft_volume" }
+mcrs_minecraft_volume_paletted = { path = "vendor/mcrs/crates/data/storage/mcrs_minecraft_volume_paletted" }
+mcrs_minecraft_block = { path = "vendor/mcrs/crates/data/block/mcrs_minecraft_block" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 # Same dependency profile as vendor/mcrs, so the shared target dir reuses artifacts.
 [profile.dev]
