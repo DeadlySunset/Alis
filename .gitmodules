@@ -1,3 +1,4 @@
 [submodule "vendor/mcrs"]
 	path = vendor/mcrs
-	url = https://github.com/PfauLabs/mcrs.git
+	url = https://github.com/DeadlySunset/mcrs.git
+	branch = alis

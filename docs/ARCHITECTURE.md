@@ -39,9 +39,14 @@ ALIS root crate (`Cargo.toml`, `[workspace] exclude = ["vendor"]`).
   gives us a real working tree with history, upstream `git pull`/rebase and our own
   branch.
 - Why not copying crates into ALIS: loses upstream history and makes merges manual.
-- Modification workflow: fork `PfauLabs/mcrs` → point `.gitmodules` at the fork →
-  commit ALIS changes on an `alis` branch inside `vendor/mcrs` → bump the submodule
-  pointer in ALIS. Until we need the first change, the submodule tracks upstream.
+- **Fork:** `https://github.com/DeadlySunset/mcrs` (public fork of `PfauLabs/mcrs`).
+  `.gitmodules` points at the fork, branch `alis`, which starts at the audited upstream
+  revision `220e38c`. The fork's `main` and other branches are left as they are.
+- Inside `vendor/mcrs`: remote `origin` = the fork, `upstream` = `PfauLabs/mcrs`.
+  Engine changes for ALIS are commits on `alis`, pushed to the fork, then the submodule
+  pointer is bumped in ALIS.
+- Syncing with upstream: `git -C vendor/mcrs fetch upstream && git -C vendor/mcrs rebase
+  upstream/main` (or merge) on `alis`, rebuild, run ALIS checks, push, bump the pointer.
 - mc.rs crates keep `*.workspace = true` fields; Cargo resolves them against
   `vendor/mcrs/Cargo.toml`, so ALIS can depend on any crate by path without edits.
 - ALIS uses the same toolchain file and the same Bevy version, so any mc.rs crate is
