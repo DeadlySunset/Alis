@@ -4,6 +4,32 @@ Audit of mc.rs at **`220e38c093934ff864111e37db85de6a9dba237d`** (`vendor/mcrs`,
 Minecraft 26.4 target, Bevy 0.20.1, wgpu 30, nightly-2026-09-02).
 Paths below are relative to `vendor/mcrs/`.
 
+## 0. Main decision: mc.rs is the engine of ALIS (2026-12-24)
+
+Owner's decision, binding for all sessions (also in `CLAUDE.md`): ALIS is built to
+explore mc.rs as the base of an independent voxel game; maximum reuse of mc.rs is
+priority 1, ahead of extensibility/performance, Minecraft independence, visuals and
+development speed. Existing mc.rs systems are studied before anything is written;
+missing ones are built in the fork; Minecraft-bound ones are decoupled in the fork and
+fed ALIS data.
+
+**Audit that led to it.** After stage 0 and the first location the main game used
+exactly one mc.rs item (`mcrs_voxel::BlockPos`, only in the stage-0 test scene). The
+playable forest ran on Bevy PBR with its own box merger, analytic collisions and no
+chunks, light engine, saves or networking; mc.rs worked only in the separate
+`mcrs_terrain` binary. Removing mc.rs would have cost one line. The stages below fix that.
+
+| Stage | Goal |
+|---|---|
+| 1 | Fork; hybrid render (mc.rs world + Bevy objects, one camera, shared depth); ALIS block table; part of the clearing on real mc.rs sections; 1/4 vs 1/8 m voxel study |
+| 2 | All static geometry on mc.rs |
+| 3 | mc.rs lighting (sky + block + coloured light) |
+| 4 | mc.rs collision and physics |
+| 5 | World generation and own biomes |
+| 6 | Chunk streaming and saves |
+| 7 | Entities and pathfinding |
+| 8 | Client–server |
+
 ## 1. Integration choice
 
 **Git submodule pinned to a commit**, used through Cargo `path` dependencies from the

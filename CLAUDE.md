@@ -3,6 +3,30 @@
 Original open-world voxel fantasy RPG in Rust. Native client, own content, own data.
 mc.rs (`vendor/mcrs`, git submodule) is a technology base, **not** a compatibility target.
 
+## The main architectural decision (owner, 2026-12-24)
+
+ALIS exists in part to explore and reveal what mc.rs can do as the base of an
+independent voxel game. **Using mc.rs is one of the project's main goals.** A main game
+that loses nothing when mc.rs is removed is not acceptable.
+
+Priorities, in order: **1** maximum reuse of mc.rs · **2** extensibility and
+performance · **3** independence from Minecraft and the Mojang JAR · **4** visual
+quality · **5** speed of development. Spending more time on infrastructure is fine.
+
+- Before writing any engine-level system (world storage, meshing, lighting, physics,
+  collision, worldgen, streaming, saves, entities, pathfinding, networking), study what
+  mc.rs already has. Do not build a duplicate from scratch before that study.
+- Missing in mc.rs → design it inside our fork (`vendor/mcrs`, `DeadlySunset/mcrs`).
+- Present but tied to Minecraft data → separate the dependency in the fork and plug in
+  ALIS data (own block table, own ids, own assets).
+- Bevy stays: it is mc.rs's own base technology.
+- Never remove a working version of the game until its replacement is verified.
+
+Stages: **1** mc.rs foundation (fork, hybrid render, ALIS block table, clearing on real
+sections, voxel scale study) · **2** all static geometry · **3** mc.rs lighting ·
+**4** physics and collisions · **5** worldgen and own biomes · **6** chunk streaming and
+saves · **7** entities and pathfinding · **8** client–server.
+
 ## Principles
 
 - **No Minecraft at runtime or in the repo's own content.** No client JAR, no Mojang
@@ -16,7 +40,7 @@ mc.rs (`vendor/mcrs`, git submodule) is a technology base, **not** a compatibili
   numeric palettes), never `minecraft:*`.
 - **Reuse mc.rs by layer, not wholesale.** See `docs/ARCHITECTURE.md` for the
   reuse/adapt/rewrite table. Generic crates are path dependencies; anything we change
-  is changed inside `vendor/mcrs` on an ALIS branch of the submodule, never copied.
+  is changed inside `vendor/mcrs` (the `DeadlySunset/mcrs` fork), never copied.
 - **Don't import mc.rs IP risk.** Its worldgen crates were written outside its
   clean-room rule and `assets/mcrs/*` is data extracted from Minecraft: ALIS does not
   depend on or ship either.
