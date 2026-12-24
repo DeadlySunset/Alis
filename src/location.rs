@@ -31,7 +31,7 @@ pub struct ForestPlugin;
 impl Plugin for ForestPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ClearColor(LILAC_FOG))
-            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.62, 0.6, 0.86), brightness: 320.0, ..default() })
+            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.62, 0.64, 0.83), brightness: 1100.0, ..default() })
             .init_resource::<Walk>()
             .init_resource::<Anim>()
             .add_systems(Startup, setup)
