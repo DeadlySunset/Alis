@@ -3,6 +3,7 @@ name = "alis"
 version = "0.0.1"
 edition = "2024"
 publish = false
+default-run = "alis"
 
 [workspace]
 exclude = ["vendor"]
