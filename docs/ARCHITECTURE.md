@@ -177,6 +177,9 @@ present) → Bevy opaque/alpha-mask (loads colour and depth) → Bevy transparen
 fog → bloom → upscaling. Fork changes: forward pass stores depth (`StoreOp::Store`); the
 world chain runs `.before(main_opaque_pass_3d)`; resource `HybridMeshes` keeps Bevy's opaque
 pass and bins; resource `WorldScale { blocks_per_unit }` scales the relative view matrix.
+The unmodified mc.rs client still compiles against the patched fork
+(`cargo check -p mcrs_minecraft_client`, 2026-12-25); without `HybridMeshes` it behaves as before
+except that the forward pass now keeps depth.
 Camera: `Msaa::Off`, `Tonemapping::None` (mc.rs output is display-referred; tonemapping it
 again darkens and desaturates), depth usage `RENDER_ATTACHMENT | TEXTURE_BINDING`, `Hdr` ok.
 Projection, near plane and reverse-Z are Bevy's own on both sides, so depths compare.
