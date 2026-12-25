@@ -3,6 +3,26 @@
 Original open-world voxel fantasy RPG in Rust. Native client, own content, own data.
 mc.rs (`vendor/mcrs`, git submodule) is a technology base, **not** a compatibility target.
 
+## Revised decision (owner, 2026-12-25): ALIS grows out of the full mc.rs game
+
+ALIS takes the **complete** mc.rs implementation — native client, integrated/standalone
+server, procedural infinite world (worldgen, chunks, biomes, water, caves, trees), physics,
+collision, lighting, day/night, entities, inventory, items, block interaction, effects,
+crafting, saves, client–server — and transforms it step by step into ALIS. Minecraft-derived
+*code systems* in mc.rs are kept and extended, not removed or re-implemented without a
+technical reason. Next steps add ALIS biomes, vegetation, structures, items, UI, atmosphere and
+mechanics **into this world**, not into isolated hand-bounded demo scenes.
+
+- For development and checking base functionality the stock mc.rs client may read resources
+  from the local Minecraft installation (its normal JAR mechanism).
+- **Never commit, publish or redistribute Mojang/third-party proprietary assets** (JAR
+  contents, textures, models, sounds, screenshots dominated by them are fine to view locally
+  but not to push). Own textures and models remain the long-term goal.
+- The earlier stand-alone ALIS scene (forest, hybrid renderer, ALIS block table) is kept on
+  `master` as reference; mc.rs-native work happens on `feature/mcrs-native-foundation`.
+
+This supersedes the 2026-12-24 rule "no Minecraft at runtime" below where they conflict.
+
 ## The main architectural decision (owner, 2026-12-24)
 
 ALIS exists in part to explore and reveal what mc.rs can do as the base of an
@@ -29,7 +49,7 @@ saves · **7** entities and pathfinding · **8** client–server.
 
 ## Principles
 
-- **No Minecraft at runtime or in the repo's own content.** No client JAR, no Mojang
+- **(Superseded 2026-12-25 for development, see above.) No Mojang content in the repo.** No client JAR, no Mojang
   textures/models/sounds/fonts, no vanilla registries, ids, data packs or protocol.
   ALIS must run with no Minecraft, Java or launcher installed. Do not add
   Minecraft-specific test commands (`/drinkme` etc.).

@@ -4,6 +4,16 @@ Audit of mc.rs at **`220e38c093934ff864111e37db85de6a9dba237d`** (`vendor/mcrs`,
 Minecraft 26.4 target, Bevy 0.20.1, wgpu 30, nightly-2026-09-02).
 Paths below are relative to `vendor/mcrs/`.
 
+## 00. Revised decision: transform the full mc.rs game into ALIS (2026-12-25)
+
+The owner wants mc.rs used as fully as possible: the native client, the server and the real
+procedural world with every implemented system (worldgen, biomes, water, caves, trees,
+physics, collision, lighting, day/night, entities, inventory, items, block interaction,
+effects, crafting, saves, client–server). Minecraft code systems stay and are extended or
+replaced gradually. Local use of the Minecraft JAR through the client's stock mechanism is
+allowed for development; Mojang assets are never committed or redistributed. Work continues on
+`feature/mcrs-native-foundation`; the stand-alone ALIS scene stays on `master` as reference.
+
 ## 0. Main decision: mc.rs is the engine of ALIS (2026-12-24)
 
 Owner's decision, binding for all sessions (also in `CLAUDE.md`): ALIS is built to
