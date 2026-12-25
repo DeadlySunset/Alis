@@ -1,0 +1,9 @@
+{
+  "replace": true,
+  "values": [
+    "alis:alis",
+    "minecraft:large_biomes",
+    "minecraft:amplified",
+    "minecraft:flat"
+  ]
+}

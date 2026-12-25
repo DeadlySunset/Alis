@@ -9,7 +9,28 @@ Lewis Carroll's *Through the Looking-Glass*.
 
 *Concept art (AI-generated visual target, not in-game footage).*
 
-## Status
+## Status — branch `feature/mcrs-native-foundation`
+
+ALIS now grows out of the **full mc.rs game** (our fork `DeadlySunset/mcrs`, branch `alis`):
+native client, integrated server, infinite procedural world. Stage 02 adds the first ALIS
+biomes to that world through a data pack and the `alis:alis` world preset
+([docs/WORLDGEN.md](docs/WORLDGEN.md)).
+
+```sh
+./alis        # mc.rs client + integrated server with the ALIS data pack and world preset
+```
+
+| Forgotten Forest | Lavender Meadows |
+|---|---|
+| ![forest](docs/screenshots/worldgen/forgotten-forest.png) | ![meadows](docs/screenshots/worldgen/lavender-meadows.png) |
+
+*Screenshots of the mc.rs client; for development it renders with the textures of a local
+Minecraft installation (never committed). ALIS's own textures and models come later.*
+
+The stand-alone ALIS scene of the earlier stages is described below and kept on `master`.
+
+## Earlier status (master)
+
 
 **Stage 0 — Foundation** and **first location** (in progress).
 

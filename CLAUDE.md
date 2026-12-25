@@ -16,8 +16,9 @@ mechanics **into this world**, not into isolated hand-bounded demo scenes.
 - For development and checking base functionality the stock mc.rs client may read resources
   from the local Minecraft installation (its normal JAR mechanism).
 - **Never commit, publish or redistribute Mojang/third-party proprietary assets** (JAR
-  contents, textures, models, sounds, screenshots dominated by them are fine to view locally
-  but not to push). Own textures and models remain the long-term goal.
+  contents, texture/model/sound files). Gameplay screenshots of the client may be published
+  (the owner asked for real screenshots on GitHub). Own textures and models remain the
+  long-term goal.
 - The earlier stand-alone ALIS scene (forest, hybrid renderer, ALIS block table) is kept on
   `master` as reference; mc.rs-native work happens on `feature/mcrs-native-foundation`.
 
@@ -91,6 +92,26 @@ The owner has authorised the **public** GitHub repository
 
 Rust (nightly pinned in `rust-toolchain.toml`, same as mc.rs), Bevy 0.20.1 (same as
 mc.rs), wgpu 30, WGSL/WESL, Metal on macOS; Windows/Linux later.
+
+## Native mc.rs game (branch feature/mcrs-native-foundation)
+
+```sh
+./alis                                          # mc.rs client + integrated server, ALIS pack + preset
+python3 tools/datapack/build.py                 # regenerate datapacks/alis (biomes, features)
+cargo run --bin alis_world_preset               # regenerate the alis:alis biome layout from mc.rs
+python3 tools/capture/shoot.py WORLD SEED OUT name:x,z[:yaw[:pitch[:h]]]...   # real screenshots
+python3 tools/capture/persist_check.py WORLD SEED                              # save/reload check
+```
+
+- Worlds: `~/Library/Application Support/alis/saves` (never touch mc.rs's own saves).
+  Test world `ALIS Test (seed 8)`: forest at spawn, meadows at -408,-280.
+- Biome previews: `vendor/mcrs/target/debug/mcrs_minecraft_worldgen_preview --assets assets
+  --vanilla ~/Library/Caches/mcrs/vanilla/<sha> --local-pack alis --preset alis:alis --seed N
+  --from X,Z --to X,Z --out DIR` (run from `vendor/mcrs`).
+- Build mc.rs binaries with `CARGO_INCREMENTAL=0 RUSTC_WRAPPER=` (incremental caches grow ~10 GB).
+- Gameplay screenshots of the client may be published (they show the local JAR's textures,
+  which is fine as screenshots); JAR contents and texture files are never committed.
+- Details: `docs/MCRS_NATIVE.md` (architecture), `docs/WORLDGEN.md` (stage 02).
 
 ## Build & run
 

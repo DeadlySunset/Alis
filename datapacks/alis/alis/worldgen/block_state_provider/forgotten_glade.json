@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:noise_threshold",
+  "noise": {
+    "base_amplitude": 1.0,
+    "base_octave": 0
+  },
+  "scale": 0.02,
+  "seed": 7171,
+  "threshold": -0.2,
+  "high_chance": 0.33,
+  "default_state": "minecraft:lily_of_the_valley",
+  "high_states": [
+    "minecraft:allium",
+    "minecraft:pink_tulip",
+    "minecraft:azure_bluet"
+  ],
+  "low_states": [
+    "minecraft:lily_of_the_valley",
+    "minecraft:white_tulip"
+  ]
+}

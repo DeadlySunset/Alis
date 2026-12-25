@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:dual_noise",
+  "noise": {
+    "base_amplitude": 1.0,
+    "base_octave": -3
+  },
+  "scale": 1.0,
+  "seed": 9090,
+  "slow_noise": {
+    "base_amplitude": 1.0,
+    "base_octave": -10
+  },
+  "slow_scale": 1.0,
+  "variety": [
+    1,
+    3
+  ],
+  "states": [
+    "minecraft:allium",
+    "minecraft:allium",
+    "minecraft:cornflower",
+    "minecraft:pink_tulip",
+    "minecraft:azure_bluet",
+    "minecraft:oxeye_daisy",
+    "minecraft:short_grass"
+  ]
+}

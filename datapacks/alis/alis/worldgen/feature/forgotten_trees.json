@@ -1,0 +1,43 @@
+{
+  "type": "minecraft:random_selector",
+  "default": "alis:ancient_dark_oak_checked",
+  "features": [
+    {
+      "chance": 0.3,
+      "feature": "alis:gnarled_oak_checked"
+    },
+    {
+      "chance": 0.18,
+      "feature": "minecraft:mega_jungle_tree_checked"
+    },
+    {
+      "chance": 0.12,
+      "feature": "alis:bent_spruce_checked"
+    },
+    {
+      "chance": 0.08,
+      "feature": "minecraft:pale_oak_checked"
+    },
+    {
+      "chance": 0.03,
+      "feature": {
+        "feature": "minecraft:huge_brown_mushroom",
+        "placement": []
+      }
+    },
+    {
+      "chance": 0.03,
+      "feature": {
+        "feature": "minecraft:huge_red_mushroom",
+        "placement": []
+      }
+    },
+    {
+      "chance": 0.02,
+      "feature": {
+        "feature": "alis:fallen_dark_oak",
+        "placement": []
+      }
+    }
+  ]
+}

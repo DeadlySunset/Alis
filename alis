@@ -1,0 +1,33 @@
+#!/bin/sh
+# ALIS launcher: the mc.rs native client (our fork) with its integrated server, the ALIS data
+# pack and the alis:alis world preset.
+#
+#   ./alis                 title screen; "Create New World" offers ALIS as the default type
+#   ./alis "<world folder in the game directory saves>"   preselects that world
+#
+# Worlds live in a separate game directory, so existing mc.rs worlds are never touched:
+#   ~/Library/Application Support/alis   (override with MCRS_GAME_DIR)
+# The client reads Minecraft textures from the local game JAR for development only.
+set -e
+cd "$(dirname "$0")"
+
+python3 tools/datapack/build.py >/dev/null
+# mc.rs reads local packs from its own assets folder; link ours in (ignored by the fork).
+ln -sfn ../../../../../datapacks/alis vendor/mcrs/assets/mcrs/datapacks/alis
+
+export MCRS_LOCAL_PACKS=alis
+export MCRS_WORLD_PRESET=alis:alis
+export MCRS_GAME_DIR="${MCRS_GAME_DIR:-$HOME/Library/Application Support/alis}"
+mkdir -p "$MCRS_GAME_DIR/saves"
+# Sized for an 8 GB Mac; raise MCRS_VIEW on bigger machines.
+export MCRS_VIEW="${MCRS_VIEW:-10}"
+export MCRS_ASYNC="${MCRS_ASYNC:-4}"
+export MCRS_JOIN_DISTANCE="${MCRS_JOIN_DISTANCE:-2}"
+export MCRS_MESH="${MCRS_MESH:-256}"
+export MCRS_MESH_FLIGHT="${MCRS_MESH_FLIGHT:-256}"
+
+# Incremental caches of the mc.rs crates grow by ~10 GB; the laptop disk is small.
+export CARGO_INCREMENTAL=0
+cd vendor/mcrs
+# `control` adds the automation socket (only active with --control), used by tools/capture.
+RUSTC_WRAPPER= exec cargo run -p mcrs_minecraft_client --bin mcrs_minecraft_client --features control -- "$@"
