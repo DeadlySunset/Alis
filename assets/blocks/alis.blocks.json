@@ -2,6 +2,7 @@
   "comment": "ALIS block table. One block per (family, colour); ids are alis:<family>_<index>. Textures are generated from `pattern` at startup. `light` is block light emission 0-15.",
   "families": [
     { "name": "soil",   "pattern": "speckle", "colors": ["273638"] },
+    { "name": "grass",  "pattern": "grass",   "colors": ["3a5a42", "3d5e45", "40614a"] },
     { "name": "moss",   "pattern": "moss",    "colors": ["22403f", "306052", "42684a", "4c774c", "2f4d3b", "37563f", "3f5d45", "5a8a52", "6a9a5a", "35502f", "3d5a3a", "4d6b3f", "5b7a45"] },
     { "name": "dusk_leaf", "pattern": "moss", "colors": ["3b3a5a", "4a4670", "2f3d55", "55507a"] },
     { "name": "path_stone", "pattern": "stone", "colors": ["837280", "98828a", "857380", "756877", "8a7a88", "7d6f80", "938593", "6f6577", "9a8c97"] },

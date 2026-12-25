@@ -9,7 +9,7 @@ const gold='dc9c49',ivory='ffedd7',bark=['382838','503744','443044','372b42'],le
 b(0,-.35,0,44,.5,46,'273638')
 for(let x=-15;x<=15;x++)for(let z=-16;z<=14;z++){
 let path=Math.abs(x-.55*sin(z*.8))<1.6
-b(x,-.25+(path?0:rand()*.1-.06),z,1,.48,1,pick(path?['837280','98828a','857380','756877']:leaf))
+b(x,-.25+(path?0:rand()*.1-.06),z,1,.48,1,pick(path?['837280','98828a','857380','756877']:['37563f','3a5a42','3d5e45','40614a']))
 if(path){
 // Burn the six draws the old plank overlay used, so everything after the path stays put.
 for(let k=0;k<6;k++)rand()
@@ -120,7 +120,7 @@ if(i%4==0){
 let c=pick(['ef85a4','eb678d','ffb1c6'])
 b(x,y+.13,z,.34,.11,.14,c);b(x,y+.13,z,.14,.12,.34,c);b(x,y+.2,z,.1,.07,.1,gold)
 }
-if(i%9==0){
+if(i%27==0){
 b(x,y+.26,z,.11,.55,.11,'bde6d9');b(x,y+.54,z,.55,.12,.55,'66ffda');b(x,y+.65,z,.36,.12,.36,'96ffeb')
 }
 }
@@ -138,19 +138,58 @@ b(0,y,-4.91,1.44,1.28,.05,gold);b(0,y,-4.87,1.35,1.19,.06,ivory)
 }
 b(.68,1.53,-4.76,.14,.32,.18,gold)
 group='portal';b(0,1.62,-5.15,1.76,3.24,.06,'ffbd66')
+// Pocket watch hanging on a chain from a bough; the rig pivot is the chain top
+// (WATCH_TOP in location.rs), the hands turn about WATCH_CENTRE.
+{
+const X=3.55,Y=2.45,Z=-1,R=1.72,dark='b07a35',ink='332439'
 group='watch'
 for(let j=-15;j<=15;j++){
-let w=Math.sqrt(15.7**2-j*j)*.22
-b(3.55,1.25+j*.11,-1,w,.114,.48,gold)
-if(Math.abs(j)<14)b(3.55,1.25+j*.11,-.74,w-.5,.114,.1,ivory)
+const w=Math.sqrt(15.7**2-j*j)*.22,y=Y+j*.11
+b(X,y,Z,w,.114,.44,gold)
+if(Math.abs(j)<14){
+b(X,y,Z+.25,w-.5,.114,.06,ivory)
+const half=(w-(w-.5))/2
+for(let s2 of [-1,1])b(X+s2*(w/2-half/2),y,Z+.27,half,.114,.1,j%2?gold:dark)
+}else b(X,y,Z+.27,w,.114,.1,dark)
 }
-for(let i=0;i<12;i++)b(3.55+sin(i*PI/6)*1.24,1.25+cos(i*PI/6)*1.24,-.64,.1,.15,.07,'332439')
-for(let i=0;i<15;i++){
-group='minute';b(3.55+i*.066,1.25+i*.05,-.56,.092,.092,.08,'31223a')
-group='hour';b(3.55-i*.022,1.25-i*.048,-.55,.1,.1,.08,'31223a')
+// Beaded bezel and an engraved inner ring.
+for(let i=0;i<56;i++){const a=i*PI/28;b(X+(R-.06)*sin(a),Y+(R-.06)*cos(a),Z+.34,.075,.075,.06,i%2?gold:'f0c36e')}
+for(let i=0;i<40;i++){const a=i*PI/20;b(X+1.18*sin(a),Y+1.18*cos(a),Z+.3,.05,.05,.03,'c9a86a')}
+// Hour marks: double bars at 12/3/6/9, single elsewhere, gilt dots between.
+for(let i=0;i<12;i++){
+const a=i*PI/6,r=1.32,two=i%3==0
+for(let k=two?-1:0;k<=(two?1:0);k+=2){
+const t=a+k*.035
+b(X+r*sin(t),Y+r*cos(t),Z+.31,.06,.06,.03,ink);b(X+(r+.09)*sin(t),Y+(r+.09)*cos(t),Z+.31,.06,.06,.03,ink)
 }
-group='watch'
-b(3.55,3.12,-1,.52,.33,.32,gold)
+const f=a+PI/12;b(X+1.32*sin(f),Y+1.32*cos(f),Z+.31,.04,.04,.03,gold)
+}
+// Small seconds dial and the centre boss.
+for(let i=0;i<16;i++){const a=i*PI/8;b(X+.24*sin(a),Y-.62+.24*cos(a),Z+.31,.035,.035,.03,ink)}
+b(X,Y-.62,Z+.31,.05,.05,.04,ink);b(X,Y,Z+.36,.16,.16,.08,gold)
+// Crown, stem and bow.
+b(X,Y+R+.1,Z,.16,.24,.16,gold)
+for(let k=0;k<4;k++)b(X,Y+R+.3+k*.06,Z,.34,.05,.34,k%2?dark:gold)
+for(let i=0;i<16;i++){const a=i*PI/8;b(X+.3*sin(a),Y+R+.86+.3*cos(a),Z,.07,.07,.09,gold)}
+// Open lid, hinged at 3 o'clock, standing out toward the clearing; a rose inside.
+const LX=X+R+.06
+for(let j=-15;j<=15;j++){const w=Math.sqrt(15.7**2-j*j)*.22;b(LX,Y+j*.11,Z+w/2+.1,.08,.114,w,j%3?gold:dark)}
+for(let j=-12;j<=12;j++){const w=Math.sqrt(12.7**2-j*j)*.22;b(LX-.05,Y+j*.11,Z+1.82,.03,.114,w-.2,'f3e2c0')}
+for(const [dy,dz,c] of [[0,0,'eb678d'],[.1,.08,'ef85a4'],[-.08,.1,'ef85a4'],[.06,-.1,'eb678d'],[-.1,-.06,'ffb1c6'],[-.35,.05,'4c774c'],[-.5,-.05,'4c774c'],[-.2,.22,'5a8a52']])b(LX-.08,Y+dy,Z+1.82+dz,.03,.12,.12,c)
+// Chain: alternating links up to the bough.
+for(let k=0,n=Math.ceil((7.62-(Y+R+1.18))/.17);k<n;k++){
+const y=Y+R+1.2+k*.17
+if(k%2)b(X,y,Z,.05,.2,.16,gold);else{b(X-.06,y,Z,.035,.2,.05,gold);b(X+.06,y,Z,.035,.2,.05,gold)}
+}
+group='minute'
+for(let i=0;i<15;i++)b(X+i*.066,Y+i*.05,-.56,.092,.092,.08,'31223a')
+group='hour'
+for(let i=0;i<15;i++)b(X-i*.022,Y-i*.048,-.55,.1,.1,.08,'31223a')
+// The bough it hangs from, reaching out of the right-hand trees.
+group='trees'
+for(let k=0;k<=12;k++){const t=k/12,th=.62-.3*t;b(8.6+(X-8.6)*t,7.1+.9*t-.4*t*t,-1.6+.6*t,th,th,th,['443044','3a2a3c','4f3a4c'][k%3])}
+for(const [dx,dy,dz,w] of [[-.4,.5,.3,1.6],[.5,.4,-.4,1.4],[2,.7,-.2,2],[3.2,.5,.5,1.7],[4.4,.3,-.5,2.2]])b(X+dx,7.75+dy,Z+dz,w,.7,w*.8,['306052','42684a','4c774c'][Math.round(w*3)%3])
+}
 group='cup'
 for(let i=0;i<30;i++)for(let j=0;j<6;j++){
 let r=.5+j*.052
@@ -187,12 +226,20 @@ b(X,Y+.38,Z,.3,.05,.3,ivory);b(X,Y+.46,Z,.09,.1,.09,gold)
 for(let k=0;k<6;k++)b(X+.42+k*.09,Y-.12+k*.07,Z,.12-k*.008,.11-k*.008,.12-k*.008,k==5?gold:ivory)
 for(let i=0;i<11;i++){let a=PI/2+i*PI/10;b(X-.48+.22*cos(a),Y+.02+.22*sin(a),Z,.08,.08,.08,gold)}
 }
-group='lamps'
+// Victorian lanterns. Each is its own group (lamp0..lamp3) so it can swing about the top of
+// its chain (LAMP_TOPS in location.rs = y + 6.3).
+{
+const brass='b07a35',iron='513942'
+let n=0
 for(let [x,z,y] of [[-2.6,3,3.45],[-3,-2,2.8],[2.5,-4,3.6],[3,5,3.3]]){
-b(x,y+3.3,z,.05,6,.05,gold);b(x,y,z,.42,.59,.42,glow)
-for(let s of [-1,1]){
-b(x,y+s*.34,z,.58,.11,.58,gold)
-for(let t of [-1,1])b(x+s*.22,y,z+t*.22,.05,.6,.05,'513942')
+group='lamp'+n++
+for(let k=0,m=Math.ceil((6.3-.62)/.15);k<m;k++){const yy=y+.62+k*.15;k%2?b(x,yy,z,.045,.17,.13,iron):b(x,yy,z,.13,.17,.045,iron)}
+b(x,y+.56,z,.07,.12,.07,gold);b(x,y+.47,z,.24,.08,.24,brass);b(x,y+.4,z,.4,.07,.4,gold);b(x,y+.34,z,.56,.06,.56,brass)
+b(x,y,z,.36,.56,.36,glow)
+for(let s of [-1,1])for(let t of [-1,1]){b(x+s*.2,y,z+t*.2,.05,.62,.05,iron);b(x+s*.2,y+.31,z+t*.2,.08,.05,.08,gold)}
+for(let s of [-1,1]){b(x+s*.2,y,z,.03,.56,.03,iron);b(x,y,z+s*.2,.03,.56,.03,iron)}
+b(x,y-.14,z,.08,.16,.08,ivory);b(x,y-.02,z,.05,.08,.05,'fff1c9')
+b(x,y-.31,z,.52,.06,.52,brass);b(x,y-.38,z,.3,.07,.3,gold);b(x,y-.46,z,.08,.1,.08,gold)
 }
 }
 return boxes

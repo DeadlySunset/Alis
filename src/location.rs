@@ -31,11 +31,14 @@ use crate::walk::{Beat, EYE_HEIGHT, Input, Stage, WALKTHROUGH, Walk};
 
 const LILAC_FOG: Color = Color::srgb(0.36, 0.37, 0.57);
 const DOOR_HINGE: Vec3 = vec3(-0.875, 1.62, -5.0);
-const WATCH_CENTRE: Vec3 = vec3(3.55, 1.25, -0.56);
+const WATCH_CENTRE: Vec3 = vec3(3.55, 2.45, -0.56);
+/// Where the watch's chain meets the bough: its swing pivot.
+const WATCH_TOP: Vec3 = vec3(3.55, 7.62, -1.0);
 /// Door leaf swings toward the player, away from the walkway.
 const DOOR_OPEN: f32 = -1.75;
-/// Emissive palette: mushrooms, mushroom caps, lamp glass / portal, amethyst flask, its neck.
-const GLOW: [([u8; 3], f32); 5] = [
+/// Emissive palette: candle flame, mushrooms, mushroom caps, lamp glass / portal, amethyst flask, its neck.
+const GLOW: [([u8; 3], f32); 6] = [
+    ([0xff, 0xf1, 0xc9], 9.0),
     ([0x66, 0xff, 0xda], 0.9),
     ([0x96, 0xff, 0xeb], 0.9),
     ([0xff, 0xbd, 0x66], 5.0),
@@ -48,6 +51,27 @@ const GOLD: [u8; 3] = [0xdc, 0x9c, 0x49];
 const SUN_FROM: Vec3 = vec3(-4.0, 14.0, -18.0);
 const SUN_TO: Vec3 = vec3(0.0, 0.0, 2.0);
 const LAMPS: [Vec3; 4] = [vec3(-2.6, 3.45, 3.0), vec3(-3.0, 2.8, -2.0), vec3(2.5, 3.6, -4.0), vec3(3.0, 3.3, 5.0)];
+/// Top of each lantern's chain (generator: lamp y + 6.3), its swing pivot.
+const LAMP_TOPS: [Vec3; 4] = [vec3(-2.6, 9.75, 3.0), vec3(-3.0, 9.1, -2.0), vec3(2.5, 9.9, -4.0), vec3(3.0, 9.6, 5.0)];
+
+/// Hanging things swing as pendulums about their top: (rig key, pivot, amplitude rad, speed).
+fn rig_of(group: &str) -> Option<(&'static str, Vec3, f32, f32)> {
+    match group {
+        "watch" | "minute" | "hour" => Some(("watch", WATCH_TOP, 0.03, 0.8)),
+        "lamp0" => Some(("lamp0", LAMP_TOPS[0], 0.012, 1.1)),
+        "lamp1" => Some(("lamp1", LAMP_TOPS[1], 0.012, 1.23)),
+        "lamp2" => Some(("lamp2", LAMP_TOPS[2], 0.012, 1.31)),
+        "lamp3" => Some(("lamp3", LAMP_TOPS[3], 0.012, 1.17)),
+        _ => None,
+    }
+}
+
+#[derive(Component)]
+struct Pendulum {
+    amp: f32,
+    speed: f32,
+    phase: f32,
+}
 
 /// The whole location, in metres (x/z).
 const WORLD: Region = Region { min: [-30.0, -30.0], max: [30.0, 30.0] };
@@ -58,7 +82,7 @@ const LAMP_GLASS: [u8; 3] = [0xff, 0xbd, 0x66];
 /// HDR-emissive glass and details thinner than a voxel (rods, vines, clock marks) stay on
 /// Bevy, the path for detail smaller than a block. Flat floor layers always go to mc.rs.
 fn on_mcrs(b: &forest::Block, per_metre: u32) -> bool {
-    const STATIC: [&str; 7] = ["floor", "trees", "frame", "cup", "tea", "watch", "lamps"];
+    const STATIC: [&str; 5] = ["floor", "trees", "frame", "cup", "tea"];
     let voxel = 1.0 / per_metre as f32;
     STATIC.contains(&b.group) && b.srgb != LAMP_GLASS && (b.group == "floor" || b.size[0].min(b.size[2]) >= 0.75 * voxel)
 }
@@ -87,7 +111,7 @@ impl Plugin for ForestPlugin {
             .init_resource::<Anim>()
             .add_systems(Startup, setup)
             .add_systems(Update, (control, animate, show, atmosphere::drift).chain())
-            .add_systems(Update, (vegetation::sway, falling::fall, mist::drift, hud::fade, teapot::pour));
+            .add_systems(Update, (vegetation::sway, falling::fall, mist::drift, hud::fade, teapot::pour, swing));
         if let Some(per_metre) = mcrs_voxels() {
             let sky = LILAC_FOG.to_srgba();
             app.insert_resource(McrsWorld { per_metre }).add_plugins(WorldRenderPlugin {
@@ -192,6 +216,7 @@ fn setup(
         })
         .collect();
 
+    let mut rigs: HashMap<&'static str, Entity> = HashMap::new();
     for ((group, kind), boxes) in parts {
         let pivot = match group {
             "door" => DOOR_HINGE,
@@ -205,8 +230,21 @@ fn setup(
             Kind::Gold => gold.clone(),
             Kind::Glow(i) => glow[i].clone(),
         };
+        let rig = rig_of(group);
+        let pivot = match (pivot, rig) {
+            (Vec3::ZERO, Some((_, top, _, _))) => top,
+            (p, _) => p,
+        };
         let (mesh, material) = if group == "portal" { (portal_glow(&boxes), unlit.clone()) } else { (cuboids(boxes, pivot), material) };
-        commands.spawn((Part(group), Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), Transform::from_translation(pivot)));
+        let part = commands.spawn((Part(group), Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), Transform::from_translation(pivot))).id();
+        if let Some((key, top, amp, speed)) = rig {
+            let rig = *rigs.entry(key).or_insert_with(|| {
+                commands
+                    .spawn((Pendulum { amp, speed, phase: top.x + top.z }, Transform::from_translation(top), Visibility::default()))
+                    .id()
+            });
+            commands.entity(part).insert((ChildOf(rig), Transform::from_translation(pivot - top)));
+        }
     }
 
     // Warm low sun from behind the door, casting the forest's shadows.
@@ -218,11 +256,17 @@ fn setup(
         CascadeShadowConfigBuilder { num_cascades: 3, first_cascade_far_bound: 7.0, maximum_distance: 32.0, ..default() }.build(),
         Transform::from_translation(SUN_FROM).looking_at(SUN_TO, Vec3::Y),
     ));
-    for at in LAMPS {
-        commands.spawn((
-            PointLight { color: Color::srgb(1.0, 0.72, 0.4), intensity: 72_000.0, range: 7.0, ..default() },
-            Transform::from_translation(at),
-        ));
+    for (i, at) in LAMPS.into_iter().enumerate() {
+        let light = commands
+            .spawn((
+                PointLight { color: Color::srgb(1.0, 0.72, 0.4), intensity: 72_000.0, range: 7.0, ..default() },
+                Transform::from_translation(at),
+            ))
+            .id();
+        // The light swings with its lantern.
+        if let Some(&rig) = rigs.get(["lamp0", "lamp1", "lamp2", "lamp3"][i]) {
+            commands.entity(light).insert((ChildOf(rig), Transform::from_translation(at - LAMP_TOPS[i])));
+        }
     }
     commands.spawn((
         PortalLight,
@@ -295,6 +339,16 @@ fn portal_glow(boxes: &[([f32; 3], [f32; 3], [f32; 4])]) -> Mesh {
         })
     });
     cuboids(slices.collect::<Vec<_>>(), Vec3::ZERO)
+}
+
+/// Lanterns and the pocket watch sway gently on their chains.
+fn swing(time: Res<Time>, auto: Option<Res<Autoplay>>, mut clock: Local<f32>, mut rigs: Query<(&Pendulum, &mut Transform)>) {
+    *clock += if auto.is_some() { 0.05 } else { time.delta_secs().min(0.05) };
+    let t = *clock;
+    for (p, mut tr) in &mut rigs {
+        let u = t * p.speed + p.phase;
+        tr.rotation = Quat::from_rotation_z(p.amp * u.sin()) * Quat::from_rotation_x(p.amp * 0.45 * (u * 0.71 + 1.3).sin());
+    }
 }
 
 fn control(
