@@ -223,6 +223,36 @@ machine. Visually, 1/4 m merges the path stones into one slab and loses the moss
 keeps individual stones (`docs/screenshots/mcrs/ground-*.png`). Default for now: 1/8 m.
 Not fixed: stage 2 (all static geometry, ~100× the volume) decides with real numbers.
 
+## 6c. Stage 2: all static geometry on mc.rs (2026-12-25)
+
+`location::on_mcrs` sends every static, voxel-sized box to mc.rs sections: ground, trees
+(trunks, roots, branches, crowns), door frame, cup and infusion, clock body, lamp frames —
+7 645 of 10 170 boxes, nearly all of the scene's volume. Bevy keeps what mc.rs can't or
+shouldn't draw: animated parts (door leaf, clock hands, teapot, flask, swaying plants),
+emissive glass that must bloom above 1.0 (lamp glass, portal) and detail thinner than ¾ of
+a voxel (lamp rods, vines, clock marks). Sections are meshed in parallel (rayon, one mc.rs
+`Scratch` per worker).
+
+| whole static scene | 1/4 m | 1/8 m | all-Bevy path |
+|---|---|---|---|
+| voxels | 580 651 | 4 607 005 | – |
+| sections | 487 | 2 395 | – |
+| voxelize | 75 ms | 0.6–1.0 s | – |
+| mesh (parallel) | 88 ms | 0.43–0.60 s | – |
+| greedy quads | 30 280 | 54 172 | – |
+| draw groups | 2 456 | 10 886 | – |
+| GPU geometry | 3.2 MB | 12.5 MB | – |
+| process RSS | 236 MB | 239 MB | 215 MB |
+| fps / worst frame | 18 / 69 ms | 18 / 68 ms | 19 / 67 ms |
+
+All three run at the same frame rate with the same worst frame, so the frame is bound by
+something other than world geometry (machine under load: IntelliJ ~100% CPU); the mc.rs
+world costs no measurable frame time even at 4.6 M voxels, and paletted sections keep the
+1/8 m world only ~3 MB above 1/4 m in RSS. **Decision: 1/8 m is the ALIS voxel scale**
+(detail: path stones, cup rims, burls survive; cost: ~1 s of startup build, 12.5 MB GPU).
+Known gaps until stage 3: terrain is lit by uniform sky light (no canopy shadow, no lamp
+light on the ground); Bevy shadows and volumetric shafts come only from Bevy meshes.
+
 ## 7. Screenshot mechanism
 
 - ALIS: `ALIS_SCREENSHOT=/path/out.png cargo run` — fixed camera, waits 90 frames for

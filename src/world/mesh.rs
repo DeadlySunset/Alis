@@ -12,6 +12,7 @@ use mcrs_minecraft_render_terrain::Placement;
 use mcrs_minecraft_volume::{Access, BlockVolume, LightVolume, Unavailable, Volume};
 use mcrs_minecraft_volume_paletted::{PalettedSection, SparseVolume};
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
+use rayon::prelude::*;
 
 use super::voxelize::World;
 
@@ -62,12 +63,14 @@ impl Meshed {
 pub fn mesh(world: &World, catalog: &[BlockInfo]) -> Meshed {
     let started = Instant::now();
     let lit = Lit(&world.volume);
-    let mut scratch = Scratch::new();
+    // Sections mesh independently: one mc.rs scratch per worker thread.
     let meshes = world
         .sections
-        .iter()
+        .par_iter()
         .enumerate()
-        .map(|(slot, s)| scratch.mesh_section(&lit, catalog, [s.x, s.y, s.z], slot as u32, SmoothLight::On, CardinalLight::Default))
+        .map_init(Scratch::new, |scratch, (slot, s)| {
+            scratch.mesh_section(&lit, catalog, [s.x, s.y, s.z], slot as u32, SmoothLight::On, CardinalLight::Default)
+        })
         .collect();
     Meshed { meshes, elapsed: started.elapsed() }
 }

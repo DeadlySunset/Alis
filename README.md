@@ -25,7 +25,8 @@ Lewis Carroll's *Through the Looking-Glass*.
 | Fork `DeadlySunset/mcrs` (branch `alis`) as the engine submodule | ✅ |
 | ALIS block table loaded by mc.rs's own block-definition loader (`alis:*`, 57 blocks) | ✅ |
 | Hybrid render: mc.rs world + Bevy meshes, one camera, shared depth, transparency, bloom, volumetric fog | ✅ verified (`mcrs_terrain`) |
-| First location ground on mc.rs sections in `cargo run` (walkway, 1/8 m voxels, mc.rs mesher + renderer) | ✅ the rest of the location still Bevy (stage 2) |
+| All static geometry of the first location on mc.rs sections (4.6 M voxels at 1/8 m, 2 395 sections, mc.rs mesher + renderer) | ✅ Bevy keeps animated parts, bloom glass and sub-voxel detail |
+| mc.rs light engine | ⏳ next (stage 3) |
 
 Native build, automated walkthrough (`ALIS_AUTOPLAY`):
 

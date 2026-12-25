@@ -49,8 +49,19 @@ const SUN_FROM: Vec3 = vec3(-4.0, 14.0, -18.0);
 const SUN_TO: Vec3 = vec3(0.0, 0.0, 2.0);
 const LAMPS: [Vec3; 4] = [vec3(-2.6, 3.45, 3.0), vec3(-3.0, 2.8, -2.0), vec3(2.5, 3.6, -4.0), vec3(3.0, 3.3, 5.0)];
 
-/// The part of the clearing whose ground lives in mc.rs sections (stage 1): the walkway.
-const MCRS_GROUND: Region = Region { min: [-5.5, -7.5], max: [5.5, 9.5] };
+/// The whole location, in metres (x/z).
+const WORLD: Region = Region { min: [-30.0, -30.0], max: [30.0, 30.0] };
+/// Lamp glass and the portal glow: emissive above 1.0 that must bloom, so it stays on Bevy.
+const LAMP_GLASS: [u8; 3] = [0xff, 0xbd, 0x66];
+
+/// Whether a box is static, voxel-sized geometry for mc.rs sections. Animated groups,
+/// HDR-emissive glass and details thinner than a voxel (rods, vines, clock marks) stay on
+/// Bevy, the path for detail smaller than a block. Flat floor layers always go to mc.rs.
+fn on_mcrs(b: &forest::Block, per_metre: u32) -> bool {
+    const STATIC: [&str; 7] = ["floor", "trees", "frame", "cup", "tea", "watch", "lamps"];
+    let voxel = 1.0 / per_metre as f32;
+    STATIC.contains(&b.group) && b.srgb != LAMP_GLASS && (b.group == "floor" || b.size[0].min(b.size[2]) >= 0.75 * voxel)
+}
 
 /// Voxels per metre of the mc.rs world, or `None` with `ALIS_RENDER=bevy` (the previous,
 /// all-Bevy path, kept until the mc.rs one is verified). `ALIS_VOXEL=4|8`, default 8.
@@ -141,33 +152,14 @@ fn setup(
         Glow(usize),
     }
     let mut parts: HashMap<(&'static str, Kind), Vec<_>> = HashMap::new();
-    // Stage 1: the walkway ground goes to mc.rs sections; Bevy keeps the rest of it.
-    let mut ground = Vec::new();
-    let mut clipped = Vec::new();
-    let blocks: Vec<forest::Block> = blocks
-        .into_iter()
-        .filter(|b| {
-            if mcrs.is_none() || b.group != "floor" {
-                return true;
-            }
-            let m = MetreBox { centre: b.centre, size: b.size, srgb: b.srgb };
-            let inside = MCRS_GROUND.contains(b.centre[0] - b.size[0] / 2.0, b.centre[2] - b.size[2] / 2.0)
-                && MCRS_GROUND.contains(b.centre[0] + b.size[0] / 2.0 - 1e-4, b.centre[2] + b.size[2] / 2.0 - 1e-4);
-            let touches = !MCRS_GROUND.outside(&m).iter().any(|p| p.size == m.size);
-            if touches {
-                ground.push(m);
-            }
-            if !inside && touches {
-                clipped.extend(MCRS_GROUND.outside(&m).into_iter().map(|p| forest::Block { group: b.group, centre: p.centre, size: p.size, srgb: p.srgb }));
-            }
-            !touches
-        })
-        .collect();
-    let blocks: Vec<forest::Block> = blocks.into_iter().chain(clipped).collect();
+    // Stage 2: static geometry lives in mc.rs sections; Bevy keeps the rest.
+    let (voxels, blocks): (Vec<forest::Block>, Vec<forest::Block>) =
+        blocks.into_iter().partition(|b| mcrs.as_deref().is_some_and(|m| on_mcrs(b, m.per_metre)));
+    let static_boxes: Vec<MetreBox> = voxels.iter().map(|b| MetreBox { centre: b.centre, size: b.size, srgb: b.srgb }).collect();
     if let (Some(mcrs), Some(world_uploads)) = (mcrs.as_deref(), world_uploads.as_deref()) {
         match BlockTable::load() {
             Ok(table) => {
-                let world = voxelize(&ground, MCRS_GROUND, mcrs.per_metre, &table);
+                let world = voxelize(&static_boxes, WORLD, mcrs.per_metre, &table);
                 let stats = upload(&world, &table, &world_uploads.0);
                 info!("mc.rs world: {stats:?}");
             }
